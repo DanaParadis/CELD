@@ -134,10 +134,10 @@ public static class SeedData
 
     private static void ValidatePassword(string password, string passwordKey)
     {
-        if (password.Length < 12)
+        if (password.Length < 6)
         {
             throw new InvalidOperationException(
-                $"{passwordKey} must contain at least 12 characters.");
+                $"{passwordKey} must contain at least 6 characters.");
         }
     }
 }

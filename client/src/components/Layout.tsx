@@ -1,5 +1,5 @@
 
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 import Navbar from './Navbar'
 import type { CurrentUser } from '../types/reservation'
 
@@ -19,6 +19,8 @@ function Layout({ user, onSignOut }: LayoutProps) {
 
       <footer>
         <p>CELD · Campus Equipment Lending Desk</p>
+        <p>Developed by Santiago Rivera, Dana Paradis and Adriana Onna</p>
+        <p><a href="/images/ATTRIBUTIONS.txt">Photo credits</a></p>
       </footer>
     </div>
   )

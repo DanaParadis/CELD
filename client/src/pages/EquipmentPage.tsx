@@ -1,5 +1,8 @@
 
+import { useState } from 'react'
 import type { Equipment } from '../types/equipment'
+import Pagination from '../components/Pagination'
+import { getEquipmentImage } from '../utils/equipmentImages'
 
 interface EquipmentPageProps {
   equipment: Equipment[]
@@ -26,6 +29,15 @@ function EquipmentPage({
   onRetry,
   onViewDetails,
 }: EquipmentPageProps) {
+  const pageSize = 5
+  const [page, setPage] = useState(1)
+  const pageCount = Math.ceil(equipment.length / pageSize)
+  const currentPage = pageCount > 0 ? Math.min(page, pageCount) : 1
+  const visibleEquipment = equipment.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
+
   return (
     <>
       <section className="hero">
@@ -35,16 +47,6 @@ function EquipmentPage({
           Browse campus equipment, make a reservation, and track its lending status.
         </p>
 
-        <div className="search-container">
-          <label htmlFor="equipment-search">Search equipment</label>
-          <input
-            id="equipment-search"
-            type="search"
-            placeholder="Search by name..."
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-          />
-        </div>
       </section>
 
       <section className="catalog" aria-labelledby="catalog-title">
@@ -56,16 +58,31 @@ function EquipmentPage({
           <span className="equipment-count">{equipment.length} items</span>
         </div>
 
+        <div className="search-container">
+          <label htmlFor="equipment-search">Search equipment</label>
+          <input
+            id="equipment-search"
+            type="search"
+            placeholder="Search by name..."
+            value={search}
+            onChange={(event) => {
+              setPage(1)
+              onSearchChange(event.target.value)
+            }}
+          />
+        </div>
+
         <div className="category-filter">
           <label htmlFor="category">Category:</label>
           <select
             id="category"
             value={selectedCategory || 'All categories'}
-            onChange={(event) =>
+            onChange={(event) => {
+              setPage(1)
               onCategoryChange(
                 event.target.value === 'All categories' ? '' : event.target.value
               )
-            }
+            }}
           >
             <option value="All categories">All categories</option>
             {categories.map((category) => (
@@ -91,11 +108,20 @@ function EquipmentPage({
 
         {!isLoading && !error && (
           equipment.length > 0 ? (
-            <div className="equipment-grid">
-              {equipment.map((item) => (
-                <article className="equipment-card" key={item.id}>
-                  <div className="equipment-image" aria-hidden="true">
-                    <span>▣</span>
+            <>
+              <div className="equipment-grid">
+                {visibleEquipment.map((item) => (
+                  <article className="equipment-card" key={item.id}>
+                  <div className="equipment-image">
+                    {getEquipmentImage(item.assetCode) ? (
+                      <img
+                        src={getEquipmentImage(item.assetCode)}
+                        alt={`Representative photo: ${item.name}`}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span aria-hidden="true">▣</span>
+                    )}
                   </div>
 
                   <div className="equipment-info">
@@ -118,9 +144,15 @@ function EquipmentPage({
                       View details
                     </button>
                   </div>
-                </article>
-              ))}
-            </div>
+                  </article>
+                ))}
+              </div>
+              <Pagination
+                page={currentPage}
+                pageCount={pageCount}
+                onPageChange={setPage}
+              />
+            </>
           ) : (
             <p className="empty-message">
               No equipment matches these search filters.

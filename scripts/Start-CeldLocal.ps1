@@ -10,9 +10,9 @@ $exitCode = 0
 try {
     foreach ($key in $passwordKeys) {
         $previousValues[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
-        $secret = Read-Host "Set $key (minimum 12 characters)" -AsSecureString
-        if ($secret.Length -lt 12) {
-            throw "$key must contain at least 12 characters."
+        $secret = Read-Host "Set $key (minimum 6 characters)" -AsSecureString
+        if ($secret.Length -lt 6) {
+            throw "$key must contain at least 6 characters."
         }
 
         $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)

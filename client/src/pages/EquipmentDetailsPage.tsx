@@ -1,7 +1,8 @@
 
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import type { Equipment } from '../types/equipment'
 import type { CurrentUser } from '../types/reservation'
+import { getEquipmentImage } from '../utils/equipmentImages'
 
 interface EquipmentDetailsPageProps {
   equipment: Equipment | null
@@ -45,6 +46,14 @@ function EquipmentDetailsPage({
   return (
     <section className="workflow-section">
       <Link to="/equipment">← Back to equipment</Link>
+
+      {getEquipmentImage(equipment.assetCode) && (
+        <img
+          className="equipment-detail-image"
+          src={getEquipmentImage(equipment.assetCode)}
+          alt={`Representative photo: ${equipment.name}`}
+        />
+      )}
 
       <p className="eyebrow">EQUIPMENT DETAILS</p>
       <h1>{equipment.name}</h1>
