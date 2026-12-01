@@ -1,4 +1,5 @@
 
+
 import { useEffect, useState } from 'react'
 import {
   BrowserRouter,
@@ -6,8 +7,8 @@ import {
   Route,
   Routes,
   useNavigate,
-  useParams,
-} from 'react-router-dom'
+  useParams
+} from 'react-router'
 
 import { getCurrentUser, signIn, signOut } from './services/authService'
 import { getEquipment, getEquipmentById } from './services/equipmentService'

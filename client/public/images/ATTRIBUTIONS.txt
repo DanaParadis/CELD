@@ -1,0 +1,33 @@
+Equipment catalog images
+
+These are representative photos; they may not depict the exact item held by CELD.
+
+dell-latitude.jpg
+“Dell Latitude E6410 laptop with Kiwix” by Thelichprince
+Source: https://commons.wikimedia.org/wiki/File:Dell_Latitude_E6410_laptop_with_Kiwix.jpg
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+hp-probook.jpg
+“Laptop selam” by Ahmed brens
+Source: https://commons.wikimedia.org/wiki/File:Laptop_selam.jpg
+License: CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+wireless-mouse.jpg
+“A black wireless computer mouse” by Pixloom
+Source: https://commons.wikimedia.org/wiki/File:A_black_wireless_computer_mouse.jpg
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+mechanical-keyboard.jpg
+“Mechanical Keyboard” by SolarMainframe
+Source: https://commons.wikimedia.org/wiki/File:Mechanical_Keyboard.jpg
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+external-monitor.png
+“EIZO Foris FG2421 VGA computer monitor displaying test pattern” by Lucasbosch
+Source: https://commons.wikimedia.org/wiki/File:EIZO_Foris_FG2421_VGA_computer_monitor_displaying_test_pattern.png
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+samsung-tablet.jpg
+“HP Tablet PC running Windows XP (Tablet PC edition) (2006)” by Janto Dreijer
+Source: https://commons.wikimedia.org/wiki/File:HP_Tablet_PC_running_Windows_XP_(Tablet_PC_edition)_(2006).jpg
+License: Public domain

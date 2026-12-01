@@ -1,5 +1,7 @@
 
+import { useState } from 'react'
 import type { Reservation } from '../types/reservation'
+import Pagination from '../components/Pagination'
 
 interface StaffReservationsPageProps {
   reservations: Reservation[]
@@ -24,27 +26,34 @@ function StaffReservationsPage({
   onPickup,
   onReturn,
 }: StaffReservationsPageProps) {
+  const pageSize = 5
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const filteredReservations = reservations.filter((reservation) => {
+    if (!query) return true
+
+    return [
+      reservation.equipment.name,
+      reservation.equipment.assetCode,
+      reservation.equipment.category,
+      reservation.student.displayName,
+      reservation.status,
+    ].some((value) => value.toLowerCase().includes(query))
+  })
+  const pageCount = Math.ceil(filteredReservations.length / pageSize)
+  const currentPage = pageCount > 0 ? Math.min(page, pageCount) : 1
+  const visibleReservations = filteredReservations.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
+
   return (
     <section className="workflow-section">
       <div className="catalog-heading">
         <div>
           <p className="eyebrow">LENDING DESK</p>
           <h1>Reservation queue</h1>
-        </div>
-
-        <div className="category-filter">
-          <label htmlFor="reservation-status">Status:</label>
-          <select
-            id="reservation-status"
-            value={reservationFilter}
-            onChange={(event) => onFilterChange(event.target.value)}
-          >
-            {statuses.map((status) => (
-              <option key={status || 'All'} value={status}>
-                {status || 'All statuses'}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -62,9 +71,52 @@ function StaffReservationsPage({
         <p className="empty-message">No reservations to display.</p>
       )}
 
-      {!isLoading && !error && (
-        <div className="reservation-list">
-          {reservations.map((reservation) => (
+      {!isLoading && !error && reservations.length > 0 && (
+        <div className="reservation-search">
+          <label htmlFor="reservation-search">Search reservations</label>
+          <input
+            id="reservation-search"
+            type="search"
+            placeholder="Search by equipment, student, asset code, or status..."
+            value={search}
+            onChange={(event) => {
+              setPage(1)
+              setSearch(event.target.value)
+            }}
+          />
+        </div>
+      )}
+
+      <div className="category-filter">
+        <label htmlFor="reservation-status">Status:</label>
+        <select
+          id="reservation-status"
+          value={reservationFilter}
+          onChange={(event) => {
+            setPage(1)
+            onFilterChange(event.target.value)
+          }}
+        >
+          {statuses.map((status) => (
+            <option key={status || 'All'} value={status}>
+              {status || 'All statuses'}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!isLoading && !error &&
+        reservations.length > 0 &&
+        filteredReservations.length === 0 && (
+          <p className="empty-message">
+            No reservations match these search filters.
+          </p>
+        )}
+
+      {!isLoading && !error && filteredReservations.length > 0 && (
+        <>
+          <div className="reservation-list">
+          {visibleReservations.map((reservation) => (
             <article className="reservation-card" key={reservation.id}>
               <div className="reservation-heading">
                 <div>
@@ -117,7 +169,13 @@ function StaffReservationsPage({
               </ol>
             </article>
           ))}
-        </div>
+          </div>
+          <Pagination
+            page={currentPage}
+            pageCount={pageCount}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </section>
   )

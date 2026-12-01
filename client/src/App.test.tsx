@@ -142,6 +142,9 @@ describe('CELD application workflows', () => {
 
     expect(await screen.findByText('Dell Laptop')).toBeInTheDocument()
     expect(screen.getByText('Wireless Mouse')).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Representative photo: Dell Laptop' }),
+    ).toHaveAttribute('src', '/images/dell-latitude.jpg')
 
     fireEvent.change(screen.getByLabelText('Search equipment'), {
       target: { value: 'dell' },
@@ -165,6 +168,107 @@ describe('CELD application workflows', () => {
     expect(
       await screen.findByText('No equipment matches these search filters.'),
     ).toBeInTheDocument()
+  })
+
+  it('paginates equipment in groups of five', async () => {
+    vi.mocked(getEquipment).mockResolvedValue(
+      Array.from({ length: 6 }, (_, index) => ({
+        id: index + 1,
+        assetCode: `CELD-${index + 1}`,
+        name: `Equipment ${index + 1}`,
+        category: 'Test',
+        description: 'Test equipment.',
+        isAvailable: true,
+      })),
+    )
+
+    render(<App />)
+
+    expect(await screen.findByText('Equipment 1')).toBeInTheDocument()
+    expect(screen.queryByText('Equipment 6')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+
+    expect(await screen.findByText('Equipment 6')).toBeInTheDocument()
+    expect(screen.queryByText('Equipment 1')).not.toBeInTheDocument()
+  })
+
+  it('paginates student reservations in groups of five', async () => {
+    vi.mocked(getMyReservations).mockResolvedValue(
+      Array.from({ length: 6 }, (_, index) => ({
+        ...staffReservation,
+        id: index + 1,
+        equipment: {
+          ...staffReservation.equipment,
+          id: index + 1,
+          name: `Reservation ${index + 1}`,
+        },
+      })),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Sign in' }))
+    fireEvent.change(await screen.findByLabelText('Username'), {
+      target: { value: 'student1' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'test-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Reservation 1')).toBeInTheDocument()
+    expect(screen.queryByText('Reservation 6')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+
+    expect(await screen.findByText('Reservation 6')).toBeInTheDocument()
+    expect(screen.queryByText('Reservation 1')).not.toBeInTheDocument()
+  })
+
+  it('searches student reservations', async () => {
+    vi.mocked(getMyReservations).mockResolvedValue(
+      [
+        { ...staffReservation, id: 1, equipment: { ...staffReservation.equipment, name: 'Dell Laptop' } },
+        { ...staffReservation, id: 2, equipment: { ...staffReservation.equipment, name: 'Wireless Mouse' } },
+      ],
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Sign in' }))
+    fireEvent.change(await screen.findByLabelText('Username'), {
+      target: { value: 'student1' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'test-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await screen.findByText('Dell Laptop')
+    fireEvent.change(screen.getByLabelText('Search reservations'), {
+      target: { value: 'Wireless' },
+    })
+
+    expect(await screen.findByText('Wireless Mouse')).toBeInTheDocument()
+    expect(screen.queryByText('Dell Laptop')).not.toBeInTheDocument()
+  })
+
+  it('searches staff reservations', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(staff)
+    vi.mocked(getStaffReservations).mockResolvedValue([
+      { ...staffReservation, id: 1, equipment: { ...staffReservation.equipment, name: 'Dell Laptop' } },
+      { ...staffReservation, id: 2, equipment: { ...staffReservation.equipment, name: 'Wireless Mouse' } },
+    ])
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Staff Reservations' }))
+
+    await screen.findByText('Dell Laptop')
+    fireEvent.change(screen.getByLabelText('Search reservations'), {
+      target: { value: 'Mouse' },
+    })
+
+    expect(await screen.findByText('Wireless Mouse')).toBeInTheDocument()
+    expect(screen.queryByText('Dell Laptop')).not.toBeInTheDocument()
   })
 
   it('shows an error when the equipment catalog cannot load', async () => {
@@ -200,6 +304,9 @@ it('opens the equipment details page', async () => {
   expect(
     await screen.findByRole('link', { name: /Back to equipment/i }),
   ).toBeInTheDocument()
+  expect(
+    screen.getByRole('img', { name: 'Representative photo: Dell Laptop' }),
+  ).toBeInTheDocument()
 
   expect(getEquipmentById).toHaveBeenCalledWith(1)
 })
@@ -220,9 +327,15 @@ it('opens the equipment details page', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByText('Student One · Student')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'My reservations' }),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Equipment' }))
 
+    expect(
+      await screen.findByRole('heading', { name: 'Explore equipment' }),
+    ).toBeInTheDocument()
     await screen.findByText('Dell Laptop')
 
     fireEvent.click(screen.getAllByRole('button', { name: 'View details' })[0])

@@ -1,5 +1,5 @@
 
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router'
 import type { CurrentUser } from '../types/reservation'
 
 interface NavbarProps {
@@ -11,8 +11,7 @@ function Navbar({ user, onSignOut }: NavbarProps) {
   return (
     <header className="navbar">
       <Link className="brand" to="/equipment" aria-label="CELD home">
-        <span className="brand-icon">C</span>
-        <span>CELD</span>
+        CELD
       </Link>
 
       <nav aria-label="Main navigation">
