@@ -96,7 +96,7 @@ const staffReservation: Reservation = {
 describe('CELD application workflows', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/equipment')
 
     vi.mocked(getCurrentUser).mockResolvedValue(null)
     vi.mocked(signIn).mockResolvedValue(student)

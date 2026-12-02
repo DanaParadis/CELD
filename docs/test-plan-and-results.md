@@ -52,7 +52,8 @@ Use the running app at `http://localhost:5173` after starting the API with
    bypass the UI remains a server-side check covered by the API integration
    tests, including cross-Student detail/cancel and Student-to-Staff attempts.
 
-This procedure is executable but is not evidence until performed and recorded.
+The browser procedure was performed and recorded below. API authorization
+negative paths remain covered by the provider-faithful integration tests.
 
 ## Execution record
 
@@ -64,13 +65,48 @@ This procedure is executable but is not evidence until performed and recorded.
 | Frontend lint | `npm.cmd run lint` in `client` | Pass | ESLint |
 | Frontend production build | `npm.cmd run build` in `client` | Pass; TypeScript check and Vite production build | TypeScript + Vite |
 | Warmed 56/100 performance check | filtered `dotnet test` command above | Pass; catalog 2 ms, Staff list 5 ms (both below 2-second bound) | Local SQLite / TestServer |
-| Manual browser workflow | procedure above | Unrun | No browser workflow executed yet |
-| GitHub Actions / forced failing check | workflow and deliberate failure demonstration | Unrun | No remote run available in this session |
+| Manual browser workflow | procedure above | Pass; results recorded below | Local browser, isolated SQLite, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
+| GitHub Actions CI | CELD CI run [#8](https://github.com/DanaParadis/CELD/actions/runs/46311261265) | Pass; all verification steps succeeded | `main`, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
+| Deliberate failing-check demonstration | Force a CI check to fail, then correct it and show a successful run (AC-14) | Unrun | No deliberate failure demonstration recorded |
 | Deployment / post-deploy workflow | instructor-approved target | Unrun | Target environment not supplied |
 
-The repository `HEAD` at test time was `72390fe40bbed99974e6436630af4e2a35a272c9`.
-The tested implementation includes uncommitted worktree changes; this SHA
-identifies the base revision, not a commit containing these changes.
+The API/client build, automated test, lint, and performance rows above were
+recorded on working-tree changes based on
+`72390fe40bbed99974e6436630af4e2a35a272c9`; that SHA identifies the base
+revision, not a commit containing those changes. The browser acceptance and
+GitHub Actions evidence below were subsequently verified on `main` at
+`9497bc2070facdcff92daa06a15a111905a611cf`.
+
+## Manual browser acceptance record
+
+Executed 2026-11-30 against revision
+`9497bc2070facdcff92daa06a15a111905a611cf` using the local Vite client, local
+ASP.NET Core API, and an isolated SQLite database. Temporary test passwords
+were supplied through process environment variables and are not recorded.
+
+- Visitor search for “Dell” and the Computers category returned the Dell
+  Latitude; its details showed Available.
+- Invalid Student credentials displayed the generic “Invalid username or
+  password” message and did not create a signed-in session.
+- Student 1 reserved the Dell Latitude. It appeared in My Reservations and
+  catalog/detail availability changed to Unavailable.
+- Staff signed in, saw the reservation in the queue, recorded pickup
+  (`CheckedOut`), then return (`Returned`). Both actions appeared in history
+  with the staff actor.
+- Student 1 signed back in, saw the returned item as Available, and reserved
+  it again; availability changed back to Unavailable.
+- Student navigation exposed no Staff queue or Staff actions. Direct
+  unauthorized API attempts are covered by the API integration tests.
+
+## GitHub Actions run evidence
+
+CELD CI run [#8](https://github.com/DanaParadis/CELD/actions/runs/46311261265)
+completed successfully on `main` for the same repository `HEAD` used in the
+browser run: `9497bc2070facdcff92daa06a15a111905a611cf`. Client dependency
+installation, lint, 13 frontend tests, production build, 9 SQLite API tests,
+and API build all succeeded. The run reports a Node.js 20 deprecation warning
+from the pinned GitHub Actions; it did not fail the workflow. No deliberate
+failing-check demonstration was performed.
 
 ## Findings and design trade-offs
 

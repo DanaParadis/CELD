@@ -214,7 +214,7 @@ The workflow is manual. One-time setup:
    | Name | Value |
    |---|---|
    | `AZURE_RESOURCE_GROUP` | `celd-prod` |
-   | `AZURE_CONTAINER_APP_NAME` | `celd-demo-851927` |
+   | `AZURE_CONTAINER_APP_NAME` | `campus-equipment-lending-851927` |
    | `AZURE_SQL_SERVER_NAME` | `celdserver851927` |
    | `AZURE_SQL_ADMIN_LOGIN` | `CELDADMIN851927` |
 

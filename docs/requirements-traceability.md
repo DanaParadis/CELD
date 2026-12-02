@@ -9,9 +9,12 @@ profile F.
 Status definitions: **Pass** means the named automated check was executed and
 passed; **Partial** means only part of the acceptance evidence exists;
 **Unrun** means no execution evidence is claimed; **Pending** means the command
-must be rerun after final edits before the result is updated. The current local
-test run passed; see the [execution record](./test-plan-and-results.md). The
-tested source includes uncommitted changes on base `72390fe40bbed99974e6436630af4e2a35a272c9`.
+must be rerun after final edits before the result is updated. Earlier local
+automated checks used working-tree changes based on
+`72390fe40bbed99974e6436630af4e2a35a272c9`; browser acceptance and GitHub
+Actions evidence were later verified on `main` at
+`9497bc2070facdcff92daa06a15a111905a611cf`. See the
+[execution record](./test-plan-and-results.md) for details.
 
 ## Functional requirements
 
@@ -60,10 +63,10 @@ tested source includes uncommitted changes on base `72390fe40bbed99974e6436630af
 | NFR-USAB-001 | Labeled forms/buttons, text status, keyboard-open/close and dialog focus handling; UI tests | Pass |
 | NFR-PERF-001 | Warmed SQLite test at 56 Items / 100 historical Reservations, under 2-second bound | Pass; 2 ms catalog / 5 ms Staff list |
 | NFR-TEST-001 | API SQLite integration tests and Vitest workflow tests | Pass |
-| NFR-TEST-002 | Manual Reserve → Pickup → Return and negative-path procedure in README; browser execution not yet claimed | Unrun |
+| NFR-TEST-002 | Manual Reserve → Pickup → Return browser workflow executed and recorded in the [test evidence](./test-plan-and-results.md); API authorization negative paths covered by integration tests | Pass |
 | NFR-TRC-001 | This matrix plus AC evidence table and current test report | Pass |
 | NFR-DOC-001 | README, API contract, ADR, traceability, test/setup instructions | Pass |
-| NFR-CI-001 | GitHub Actions workflow authored; no GitHub run or deliberate-failure demonstration recorded | Unrun |
+| NFR-CI-001 | [GitHub Actions run #8](https://github.com/DanaParadis/CELD/actions/runs/46311261265) passed on current `main` revision; deliberate-failure demonstration remains unrun | Partial |
 | NFR-DEP-001 | No instructor target/environment was supplied; no deployment attempted | Unrun |
 
 ## Acceptance criteria
@@ -81,9 +84,9 @@ tested source includes uncommitted changes on base `72390fe40bbed99974e6436630af
 | AC-09 | Invalid/repeated/stale transitions refuse without extra history | Pass |
 | AC-10 | Actor/time history and forced persistence failure rollback | Pass |
 | AC-11 | UI loading/empty/failure and keyboard operation | Pass |
-| AC-12 | Automated test suites plus witnessed/manual end-to-end procedure and revision evidence | Partial; manual browser procedure unrun |
+| AC-12 | Automated test suites plus witnessed/manual end-to-end procedure and revision evidence | Pass; manual browser workflow recorded for `9497bc2070facdcff92daa06a15a111905a611cf` |
 | AC-13 | README setup/build/run/test instructions match implementation | Pass |
-| AC-14 | GitHub Actions pass and deliberate failing-check demo | Unrun |
+| AC-14 | GitHub Actions pass and deliberate failing-check demo | Partial; run #8 passed, deliberate failure demo unrun |
 | AC-15 | Instructor-approved deployment and post-deploy workflow | Unrun |
 | AC-16 | Warmed 56-item/100-history SQLite performance run | Pass; catalog 2 ms / Staff list 5 ms |
 
