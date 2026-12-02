@@ -1,0 +1,40 @@
+# ADR-003: Azure SQL and Production Data Initialization
+
+- **Status:** Implemented
+- **Supersedes:** The provisional SQLite application-provider decision in
+  [ADR-002](./002-profile-f-full-product.md)
+
+## Context
+
+The application is intended for Azure deployment and must not use a local
+SQLite file or populate demo records in production. Azure SQL is a managed
+relational database that supports the application's transaction and filtered
+unique-index requirements.
+
+## Decision
+
+- Use EF Core SQL Server for Development and Production. Azure deployment uses
+  Azure SQL Database; local Development uses SQL Server LocalDB.
+- Keep SQLite only as the isolated integration-test provider. Tests do not
+  represent production-provider validation.
+- Apply reviewed EF Core migrations at startup outside Testing. Testing uses
+  `EnsureCreated` on its isolated database.
+- Run demo equipment and account initialization only in Development and
+  Testing. Production initializes schema only and requires its `Celd`
+  connection string from deployment configuration.
+- Host the built React client and API together in one Azure Container Apps
+  container so existing same-origin cookie and CSRF behavior is preserved.
+
+## Consequences
+
+- A new production database contains an empty application schema, with no demo
+  accounts or equipment. There is no self-registration or production data
+  provisioning UI; initial real records must be provisioned through a
+  controlled administrative process.
+- The production application identity must have permission to apply migrations
+  at startup. Configure backups and validate restore procedures for Azure SQL.
+- This is a student demo, not a production security baseline. The starter
+  template uses SQL authentication and an Azure-services firewall rule.
+- SQLite tests continue to validate relational workflows, but concurrency,
+  filtered-index, and transaction behavior must also be verified against Azure
+  SQL before production acceptance.

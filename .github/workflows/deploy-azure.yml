@@ -1,0 +1,92 @@
+name: Deploy CELD to Azure Container Apps
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_LOCATION: canadacentral
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+      AZURE_SQL_SERVER_NAME: ${{ vars.AZURE_SQL_SERVER_NAME }}
+      AZURE_SQL_ADMIN_LOGIN: ${{ vars.AZURE_SQL_ADMIN_LOGIN }}
+      AZURE_SQL_ADMIN_PASSWORD: ${{ secrets.AZURE_SQL_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.401
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.1.0
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+      - name: Test client
+        working-directory: client
+        run: npm test -- --run
+      - name: Lint client
+        working-directory: client
+        run: npm run lint
+      - name: Build client
+        working-directory: client
+        run: npm run build
+      - name: Test API
+        run: dotnet test server/CELD.Api.Tests/CELD.Api.Tests.csproj
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Install Container Apps CLI
+        run: |
+          az extension add --name containerapp --upgrade
+      - name: Create or update Azure SQL database
+        run: |
+          az deployment group create \
+            --name celd-database \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file .azure/main.bicep \
+            --parameters location="$AZURE_LOCATION" \
+              sqlServerName="$AZURE_SQL_SERVER_NAME" \
+              sqlAdminLogin="$AZURE_SQL_ADMIN_LOGIN" \
+              sqlAdminPassword="$AZURE_SQL_ADMIN_PASSWORD" \
+            --output none
+      - name: Build and deploy container app
+        run: |
+          az containerapp up \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --location "$AZURE_LOCATION" \
+            --environment "${AZURE_CONTAINER_APP_NAME}-env" \
+            --source .
+      - name: Configure SQL connection and print URL
+        run: |
+          server_fqdn="$(az sql server show \
+            --name "$AZURE_SQL_SERVER_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query fullyQualifiedDomainName \
+            --output tsv)"
+          connection_string="Server=tcp:${server_fqdn},1433;Initial Catalog=celd;Persist Security Info=False;User ID=${AZURE_SQL_ADMIN_LOGIN};Password=${AZURE_SQL_ADMIN_PASSWORD};MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+          az containerapp secret set \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --secrets "celd-connection-string=${connection_string}" \
+            --output none
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --set-env-vars "ConnectionStrings__Celd=secretref:celd-connection-string" \
+            --output none
+          app_fqdn="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)"
+          echo "CELD URL: https://${app_fqdn}"

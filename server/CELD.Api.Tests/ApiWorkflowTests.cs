@@ -4,14 +4,14 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CELD.Api.Data;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Xunit.Abstractions;
@@ -25,6 +25,21 @@ public sealed class ApiWorkflowTests
     public ApiWorkflowTests(ITestOutputHelper output)
     {
         this.output = output;
+    }
+
+    [Fact]
+    public async Task Production_seed_initializer_does_not_create_demo_data()
+    {
+        var environment = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production
+        }).Environment;
+        using var services = new ServiceCollection().BuildServiceProvider();
+
+        await SeedData.InitializeAsync(
+            services,
+            new ConfigurationBuilder().Build(),
+            environment);
     }
 
     // Verifies anonymous catalog search, filtering, availability, and missing-item responses.
@@ -596,13 +611,6 @@ internal sealed class ApiTestContext : IAsyncDisposable
                     ["CELD_SEED_STUDENT2_PASSWORD"] = student2Password,
                     ["CELD_SEED_STAFF_PASSWORD"] = staffPassword
                 });
-            });
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<CeldDbContext>();
-                services.RemoveAll<DbContextOptions<CeldDbContext>>();
-                services.AddDbContext<CeldDbContext>(options =>
-                    options.UseSqlite(databaseConnectionString));
             });
         }
     }

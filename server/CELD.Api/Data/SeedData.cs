@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 
 namespace CELD.Api.Data;
 
@@ -7,11 +8,16 @@ public static class SeedData
 {
     public static async Task InitializeAsync(
         IServiceProvider services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
+        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        {
+            return;
+        }
+
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
-        await db.Database.EnsureCreatedAsync();
 
         if (!await db.EquipmentItems.AnyAsync())
         {

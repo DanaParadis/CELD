@@ -1,0 +1,11 @@
+.git
+.github
+.azure
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/App_Data
+**/TestResults
+docs
+README.md

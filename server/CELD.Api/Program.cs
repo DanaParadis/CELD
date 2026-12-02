@@ -6,16 +6,30 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
-var databasePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data");
-Directory.CreateDirectory(databasePath);
-var connectionString = builder.Configuration.GetConnectionString("Celd")
-    ?? $"Data Source={Path.Combine(databasePath, "celd.db")}";
 
-builder.Services.AddDbContext<CeldDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.AddDbContext<CeldDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("Celd");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "The 'Celd' connection string must be configured.");
+    }
+
+    if (builder.Environment.IsEnvironment("Testing"))
+    {
+        options.UseSqlite(connectionString);
+    }
+    else
+    {
+        options.UseSqlServer(connectionString);
+    }
+});
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -59,6 +73,8 @@ builder.Services.AddAuthorizationBuilder()
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())
@@ -66,7 +82,23 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-await SeedData.InitializeAsync(app.Services, builder.Configuration);
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
+    if (app.Environment.IsEnvironment("Testing"))
+    {
+        await db.Database.EnsureCreatedAsync();
+    }
+    else
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
+    await SeedData.InitializeAsync(app.Services, builder.Configuration, app.Environment);
+}
 
 app.MapGet("/api/auth/csrf", (HttpContext context, IAntiforgery antiforgery) =>
 {
@@ -246,6 +278,10 @@ app.MapPost("/api/reservations", async (
     {
         return ReservationConflict();
     }
+    catch (SqlException exception) when (IsReservationConflict(exception))
+    {
+        return ReservationConflict();
+    }
     catch (SqliteException exception) when (IsReservationConflict(exception))
     {
         return ReservationConflict();
@@ -395,6 +431,21 @@ app.MapPost("/api/reservations/{id:int}/return", async (
         "Returned");
 }).RequireAuthorization("Staff");
 
+var indexPath = Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html");
+if (File.Exists(indexPath))
+{
+    app.MapFallback(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await context.Response.SendFileAsync(indexPath);
+    });
+}
+
 app.Run();
 
 static int GetUserId(ClaimsPrincipal user) =>
@@ -419,6 +470,14 @@ static async Task<IResult?> ValidateCsrfAsync(
 
 static bool IsReservationConflict(Exception exception)
 {
+    var sqlServerException = exception as SqlException
+        ?? exception.InnerException as SqlException;
+    if (sqlServerException is not null
+        && sqlServerException.Number is 2601 or 2627)
+    {
+        return true;
+    }
+
     var sqliteException = exception as SqliteException
         ?? exception.InnerException as SqliteException;
     return sqliteException is not null
@@ -495,6 +554,10 @@ static async Task<IResult> TransitionReservationAsync(
         await transaction.CommitAsync();
     }
     catch (DbUpdateException exception) when (IsReservationConflict(exception))
+    {
+        return ReservationConflict();
+    }
+    catch (SqlException exception) when (IsReservationConflict(exception))
     {
         return ReservationConflict();
     }

@@ -7,6 +7,7 @@ dist/
 bin/
 obj/
 server/CELD.Api/App_Data/
+server/CELD.Api/wwwroot/
 **/TestResults/
 
 # Visual Studio

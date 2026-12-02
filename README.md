@@ -7,8 +7,9 @@ Student reservations and cancellations, and Staff pickup/return processing.
 The implementation follows Group 6's Week 1 starting profile **F**: direct
 ASP.NET Core Minimal API handlers with few abstractions and emphasis on
 end-to-end/provider-faithful integration checks. See
-[ADR-002](docs/adr/002-profile-f-full-product.md) for the revised decision and
-its pending provider confirmation.
+[ADR-002](docs/adr/002-profile-f-full-product.md) for the full-product decision
+and [ADR-003](docs/adr/003-azure-sql-and-production-data.md) for the Azure SQL
+deployment and production-data policy.
 
 ## Architecture and enforcement
 
@@ -17,7 +18,7 @@ React + TypeScript -- same-origin /api --> ASP.NET Core Minimal API
                                                |
                                    EF Core CeldDbContext
                                                |
-                           SQLite: Items, Accounts, Reservations, History
+                     Azure SQL / SQL Server: application data
 ```
 
 - Cookie authentication derives user identity and role from validated server
@@ -36,10 +37,10 @@ React + TypeScript -- same-origin /api --> ASP.NET Core Minimal API
 - The product has no record-delete route. Availability is computed from
   persisted active Reservations.
 
-SQLite is the provisional relational provider because the instructor
-environment sheet was not supplied. Confirm it against that sheet before
-deployment. The original Week 1 catalog ADR remains in the repository as the
-historical decision; ADR-002 records the full-product revision.
+The application uses SQL Server through EF Core; Azure SQL is the production
+target. SQLite is retained only as an isolated integration-test provider. The
+original Week 1 catalog ADR remains in the repository as the historical
+decision; ADR-002 records the full-product revision.
 
 ## Requirements baseline and traceability
 
@@ -55,6 +56,7 @@ pending evidence honestly.
 
 - .NET SDK 10.0.4xx
 - Node.js 26.1.0 and npm
+- SQL Server LocalDB for local development
 - Windows PowerShell (the local secure-seed helper is a `.ps1` script)
 
 The SDK and Node versions above match the environment used for local
@@ -68,17 +70,15 @@ verification. Replace them only with the course-approved toolchain.
    .\scripts\Start-CeldLocal.ps1
    ```
 
-   The script prompts securely for three local seed passwords (at least 12
+   The script prompts securely for three local seed passwords (at least 6
    characters): Student 1, Student 2, and Staff. They are passed only to the
    API process, hashed before storage, and never written to source or docs.
    The account names are `student1`, `student2`, and `staff1`. The API creates
-   six catalog items and stores its local database at
-   `server\CELD.Api\App_Data\celd.db`.
+   six demo catalog items in the local SQL Server LocalDB database `CELD`.
 
-   The API listens at `http://localhost:5133`. The selected SQLite provider and
-   default local path are provisional pending instructor confirmation. Existing
-   seeded account passwords are updated from the secure prompts when the API
-   starts.
+   The API listens at `http://localhost:5133`. EF Core applies database
+   migrations at startup. Demo catalog and account seeding is enabled only in
+   Development and Testing environments.
 
 2. In a second terminal, start the client:
 
@@ -132,14 +132,15 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-The API tests use real EF Core SQLite relational behavior. They cover
-concurrent reservation and status requests, ownership/role denial, valid and
-invalid transitions, cookie/CSRF behavior, restart persistence, and failed
-History Event writes. The performance test warms the API and checks catalog and
-Staff list latency against the SRS's two-second local bound with 56 items and
-100 historical reservations. Client tests cover loading/error/empty states,
-search/filter requests, sign-in, reservation actions, and keyboard-operable
-details.
+The API tests use real EF Core SQLite relational behavior in an isolated
+in-memory test database; deployed and local application instances use SQL
+Server. They cover concurrent reservation and status requests, ownership/role
+denial, valid and invalid transitions, cookie/CSRF behavior, restart
+persistence, and failed History Event writes. The performance test warms the
+API and checks catalog and Staff list latency against the SRS's two-second
+local bound with 56 items and 100 historical reservations. Client tests cover
+loading/error/empty states, search/filter requests, sign-in, reservation
+actions, and keyboard-operable details.
 
 Current execution evidence and unrun acceptance items are recorded in
 [test plan and evidence](docs/test-plan-and-results.md); authoring a test does
@@ -174,27 +175,77 @@ versions, `npm ci`, and the server/client build, test, and lint checks on pushes
 and pull requests. A workflow file in the repository is not evidence that a
 GitHub Actions run or deliberate failing-check demonstration has executed.
 
+## Azure deployment
+
+The app is packaged as one container and deployed from GitHub Actions to Azure
+Container Apps in Canada Central, with Azure SQL Database for persistence. The
+API and React client share one origin. Production applies EF Core migrations
+but does **not** seed demo accounts or equipment.
+
+The workflow is manual. One-time setup:
+
+1. In PowerShell, with Azure CLI signed in, register the Container Apps
+   providers and install its CLI extension:
+
+   ```powershell
+   az extension add --name containerapp --upgrade
+   az provider register --namespace Microsoft.App --wait
+   az provider register --namespace Microsoft.OperationalInsights --wait
+   az provider register --namespace Microsoft.Sql --wait
+   ```
+
+2. Create a GitHub Actions service-principal credential scoped to the existing
+   resource group:
+
+   ```powershell
+   $subscriptionId = az account show --query id --output tsv
+   az ad sp create-for-rbac `
+     --name celd-github-deploy `
+     --role Contributor `
+     --scopes "/subscriptions/$subscriptionId/resourceGroups/celd-prod" `
+     --json-auth
+   ```
+
+   Copy the JSON output directly into the repository Actions secret
+   `AZURE_CREDENTIALS`. Do not paste it into chat or commit it.
+
+3. Add these repository Actions variables:
+
+   | Name | Value |
+   |---|---|
+   | `AZURE_RESOURCE_GROUP` | `celd-prod` |
+   | `AZURE_CONTAINER_APP_NAME` | `celd-demo-851927` |
+   | `AZURE_SQL_SERVER_NAME` | `celdserver851927` |
+   | `AZURE_SQL_ADMIN_LOGIN` | `CELDADMIN851927` |
+
+   Add `AZURE_SQL_ADMIN_PASSWORD` as an Actions secret. Use the same SQL admin
+   password consistently; never add it as a repository variable.
+
+4. Run **Deploy CELD to Azure Container Apps** from the repository Actions
+   tab. The workflow tests the app, creates/updates Azure SQL, builds and
+   deploys the container, then stores the database connection as an app secret.
+   It prints the app URL when complete.
+
+The workflow uses Container Apps consumption hosting and scales to zero. Azure
+SQL Database and the build registry can still consume Azure for Students
+credit. If the subscription blocks Container Apps or its registry, stop and
+share the error; don't switch regions outside the subscription's allowed list.
+
 ## Known limitations and trade-offs
 
-- The database provider is provisional until the instructor environment sheet
-  is checked. If it differs, replace SQLite, its provider-specific filtered
-  index, and rerun AC-04/AC-10 tests against the approved provider.
-- `EnsureCreated` bootstraps the local SQLite schema; a deployed release needs
-  reviewed EF migrations, a deployment target, backup/recovery steps, and
-  post-deployment verification.
+- Integration tests use SQLite while the deployed application uses SQL Server;
+  verify provider-specific behavior against Azure SQL before claiming
+  production acceptance.
 - Profile F keeps endpoint logic direct and compact, but
   `server\CELD.Api\Program.cs` now owns many endpoint concerns. A service or
   feature split may improve navigation if the handlers continue to grow; do not
   add it without a concrete reason and an ADR update.
-- The local SQLite file is ignored by Git and contains personal demo data.
-  Remove it only when intentionally resetting the local demo database.
-- For a local recovery copy, stop the API before copying
-  `server\CELD.Api\App_Data\celd.db`; restore that file with the API stopped.
-  Automated backups, schema migrations, and production restore testing are not
-  configured because the deployment target was not supplied.
-- Azure/deployment, GitHub workflow execution, deliberate CI failure evidence,
-  and a witnessed manual browser run are not claimed here unless listed as
-  executed in the evidence document.
+- Production has no self-registration or built-in account/catalog provisioning
+  flow. Provision real records through a controlled administrative process.
+- This is a student demo deployment, not a production service. The starter SQL
+  setup uses an admin login and broad Azure-services firewall rule.
+- Azure resource provisioning and a live deployment have not been performed
+  from this repository.
 
 ## Recent Improvements
 
@@ -206,8 +257,8 @@ GitHub Actions run or deliberate failing-check demonstration has executed.
 - Improved reservation management interfaces for Students and Staff.
 
 ### Backend and Database
-- Confirmed SQLite integration using Entity Framework Core.
-- Configured database initialization and seed accounts for development.
+- Configured Azure SQL / SQL Server with Entity Framework Core migrations.
+- Limited demo database initialization and seed accounts to development and tests.
 - Updated development account passwords through environment variables.
 - Maintained ASP.NET Core Minimal APIs for authentication, equipment, and reservation operations.
 
