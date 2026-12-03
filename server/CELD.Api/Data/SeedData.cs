@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -21,49 +22,7 @@ public static class SeedData
 
         if (!await db.EquipmentItems.AnyAsync())
         {
-            db.EquipmentItems.AddRange(
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-001",
-                    Name = "Dell Latitude Laptop",
-                    Category = "Computers",
-                    Description = "Portable laptop for academic work."
-                },
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-002",
-                    Name = "HP ProBook Laptop",
-                    Category = "Computers",
-                    Description = "Portable laptop for coursework."
-                },
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-003",
-                    Name = "Logitech Wireless Mouse",
-                    Category = "Accessories",
-                    Description = "Wireless mouse for campus use."
-                },
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-004",
-                    Name = "Mechanical Keyboard",
-                    Category = "Accessories",
-                    Description = "External keyboard for a workstation."
-                },
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-005",
-                    Name = "Dell External Monitor",
-                    Category = "Monitors",
-                    Description = "External display for academic work."
-                },
-                new EquipmentItem
-                {
-                    AssetCode = "CELD-006",
-                    Name = "Samsung Tablet",
-                    Category = "Tablets",
-                    Description = "Portable tablet for campus activities."
-                });
+            db.EquipmentItems.AddRange(CreateDemoEquipmentItems());
             await db.SaveChangesAsync();
         }
 
@@ -92,6 +51,125 @@ public static class SeedData
             "Lending Staff",
             AccountRoles.Staff,
             "CELD_SEED_STAFF_PASSWORD");
+    }
+
+    internal static async Task<bool> BootstrapDemoDataAsync(
+        CeldDbContext db,
+        IPasswordHasher<Account> passwordHasher,
+        string student1Password,
+        string student2Password,
+        string staffPassword,
+        CancellationToken cancellationToken)
+    {
+        var passwords = new[] { student1Password, student2Password, staffPassword };
+        if (passwords.Any(password => password.Length is < 12 or > 128)
+            || passwords.Distinct(StringComparer.Ordinal).Count() != passwords.Length)
+        {
+            throw new ArgumentException(
+                "Bootstrap passwords must be distinct and between 12 and 128 characters.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        if (await db.Accounts.AnyAsync(cancellationToken)
+            || await db.EquipmentItems.AnyAsync(cancellationToken)
+            || await db.Reservations.AnyAsync(cancellationToken)
+            || await db.HistoryEvents.AnyAsync(cancellationToken))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        db.EquipmentItems.AddRange(CreateDemoEquipmentItems());
+        db.Accounts.AddRange(
+            CreateAccount(
+                "student1",
+                "Student One",
+                AccountRoles.Student,
+                student1Password,
+                passwordHasher),
+            CreateAccount(
+                "student2",
+                "Student Two",
+                AccountRoles.Student,
+                student2Password,
+                passwordHasher),
+            CreateAccount(
+                "staff1",
+                "Lending Staff",
+                AccountRoles.Staff,
+                staffPassword,
+                passwordHasher));
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private static EquipmentItem[] CreateDemoEquipmentItems() =>
+    [
+        new EquipmentItem
+        {
+            AssetCode = "CELD-001",
+            Name = "Dell Latitude Laptop",
+            Category = "Computers",
+            Description = "Portable laptop for academic work."
+        },
+        new EquipmentItem
+        {
+            AssetCode = "CELD-002",
+            Name = "HP ProBook Laptop",
+            Category = "Computers",
+            Description = "Portable laptop for coursework."
+        },
+        new EquipmentItem
+        {
+            AssetCode = "CELD-003",
+            Name = "Logitech Wireless Mouse",
+            Category = "Accessories",
+            Description = "Wireless mouse for campus use."
+        },
+        new EquipmentItem
+        {
+            AssetCode = "CELD-004",
+            Name = "Mechanical Keyboard",
+            Category = "Accessories",
+            Description = "External keyboard for a workstation."
+        },
+        new EquipmentItem
+        {
+            AssetCode = "CELD-005",
+            Name = "Dell External Monitor",
+            Category = "Monitors",
+            Description = "External display for academic work."
+        },
+        new EquipmentItem
+        {
+            AssetCode = "CELD-006",
+            Name = "Samsung Tablet",
+            Category = "Tablets",
+            Description = "Portable tablet for campus activities."
+        }
+    ];
+
+    private static Account CreateAccount(
+        string username,
+        string displayName,
+        string role,
+        string password,
+        IPasswordHasher<Account> passwordHasher)
+    {
+        var account = new Account
+        {
+            Username = username,
+            DisplayName = displayName,
+            PasswordHash = string.Empty,
+            Role = role
+        };
+        account.PasswordHash = passwordHasher.HashPassword(account, password);
+        return account;
     }
 
     private static async Task EnsureAccountAsync(
@@ -126,15 +204,12 @@ public static class SeedData
         }
         ValidatePassword(password, passwordKey);
 
-        var account = new Account
-        {
-            Username = username,
-            DisplayName = displayName,
-            PasswordHash = string.Empty,
-            Role = role
-        };
-        account.PasswordHash = passwordHasher.HashPassword(account, password);
-        db.Accounts.Add(account);
+        db.Accounts.Add(CreateAccount(
+            username,
+            displayName,
+            role,
+            password,
+            passwordHasher));
         await db.SaveChangesAsync();
     }
 

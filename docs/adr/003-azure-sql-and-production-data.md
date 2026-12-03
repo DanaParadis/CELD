@@ -21,16 +21,19 @@ unique-index requirements.
   `EnsureCreated` on its isolated database.
 - Run demo equipment and account initialization only in Development and
   Testing. Production initializes schema only and requires its `Celd`
-  connection string from deployment configuration.
+  connection string from deployment configuration. A separate, token-protected
+  one-time bootstrap may initialize the three demo accounts and six equipment
+  items only when the production database is completely empty.
 - Host the built React client and API together in one Azure Container Apps
   container so existing same-origin cookie and CSRF behavior is preserved.
 
 ## Consequences
 
 - A new production database contains an empty application schema, with no demo
-  accounts or equipment. There is no self-registration or production data
-  provisioning UI; initial real records must be provisioned through a
-  controlled administrative process.
+  accounts or equipment until an operator explicitly invokes the one-time demo
+  bootstrap. There is no self-registration or ongoing production data
+  management UI; real records must be provisioned through a controlled
+  administrative process.
 - The production application identity must have permission to apply migrations
   at startup. Configure backups and validate restore procedures for Azure SQL.
 - This is a student demo, not a production security baseline. The starter

@@ -230,6 +230,22 @@ The workflow is manual. One-time setup:
    deploys the container, then stores the database connection as an app secret.
    It prints the app URL when complete.
 
+After committing these changes and deploying the updated app, provision the
+same six equipment items and three demo accounts as the Development build by
+running this once from PowerShell while signed in to the correct Azure
+subscription:
+
+```powershell
+.\scripts\Initialize-CeldDemoData.ps1
+```
+
+The script securely prompts for three distinct passwords (12-128 characters),
+temporarily enables a token-protected bootstrap endpoint, and removes the
+temporary setting and secret afterward. The endpoint only works while the
+database is completely empty; rerunning it against a populated database is
+refused. The usernames are `student1`, `student2`, and `staff1`. This does not
+enable automatic production seeding.
+
 The workflow uses Container Apps consumption hosting and scales to zero. Azure
 SQL Database and the build registry can still consume Azure for Students
 credit. If the subscription blocks Container Apps or its registry, stop and
@@ -244,8 +260,9 @@ share the error; don't switch regions outside the subscription's allowed list.
   `server\CELD.Api\Program.cs` now owns many endpoint concerns. A service or
   feature split may improve navigation if the handlers continue to grow; do not
   add it without a concrete reason and an ADR update.
-- Production has no self-registration or built-in account/catalog provisioning
-  flow. Provision real records through a controlled administrative process.
+- Production has no self-registration or ongoing account/catalog management
+  UI. Initial demo data can be loaded once through a token-protected bootstrap;
+  real records require a controlled administrative process.
 - This is a student demo deployment, not a production service. The starter SQL
   setup uses an admin login and broad Azure-services firewall rule.
 - Azure resource provisioning and a live deployment have not been performed

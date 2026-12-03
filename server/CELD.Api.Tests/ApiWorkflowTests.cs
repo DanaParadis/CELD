@@ -42,6 +42,40 @@ public sealed class ApiWorkflowTests
             environment);
     }
 
+    [Fact]
+    public async Task Demo_bootstrap_creates_hashed_accounts_and_refuses_a_second_run()
+    {
+        await using var testContext = await ApiTestContext.CreateAsync();
+        await testContext.ClearDataAsync();
+        using var client = testContext.CreateClient();
+
+        using var unauthorized = await testContext.BootstrapAsync(client, "incorrect-token");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        using var response = await testContext.BootstrapAsync(
+            client,
+            ApiTestContext.BootstrapToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var result = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(3, result.RootElement.GetProperty("accountsCreated").GetInt32());
+        Assert.Equal(6, result.RootElement.GetProperty("equipmentCreated").GetInt32());
+
+        var catalog = await client.GetFromJsonAsync<JsonElement>("/api/equipment");
+        Assert.Equal(6, catalog.GetArrayLength());
+
+        using var staff = await testContext.SignInAsAsync("staff1", testContext.StaffPassword);
+        await using var scope = testContext.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
+        var staffAccount = await db.Accounts.SingleAsync(account => account.Username == "staff1");
+        Assert.NotEqual(testContext.StaffPassword, staffAccount.PasswordHash);
+
+        using var repeated = await testContext.BootstrapAsync(
+            client,
+            ApiTestContext.BootstrapToken);
+        Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
+    }
+
     // Verifies anonymous catalog search, filtering, availability, and missing-item responses.
     [Fact]
     public async Task Anonymous_catalog_search_and_missing_item_are_authoritative()
@@ -458,6 +492,7 @@ internal sealed class ApiTestContext : IAsyncDisposable
     public string Student1Password { get; }
     public string Student2Password { get; }
     public string StaffPassword { get; }
+    public const string BootstrapToken = "test-bootstrap-token-that-is-at-least-thirty-two-characters";
 
     public static async Task<ApiTestContext> CreateAsync()
     {
@@ -523,6 +558,29 @@ internal sealed class ApiTestContext : IAsyncDisposable
         }
 
         return await client.SendAsync(request);
+    }
+
+    public async Task<HttpResponseMessage> BootstrapAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/bootstrap/demo");
+        request.Headers.Add("X-CELD-BOOTSTRAP-TOKEN", token);
+        request.Content = JsonContent.Create(new
+        {
+            student1Password = Student1Password,
+            student2Password = Student2Password,
+            staffPassword = StaffPassword
+        });
+        return await client.SendAsync(request);
+    }
+
+    public async Task ClearDataAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
+        await db.HistoryEvents.ExecuteDeleteAsync();
+        await db.Reservations.ExecuteDeleteAsync();
+        await db.Accounts.ExecuteDeleteAsync();
+        await db.EquipmentItems.ExecuteDeleteAsync();
     }
 
     public async Task InstallHistoryFailureTriggerAsync()
@@ -609,7 +667,8 @@ internal sealed class ApiTestContext : IAsyncDisposable
                     ["ConnectionStrings:Celd"] = databaseConnectionString,
                     ["CELD_SEED_STUDENT1_PASSWORD"] = student1Password,
                     ["CELD_SEED_STUDENT2_PASSWORD"] = student2Password,
-                    ["CELD_SEED_STAFF_PASSWORD"] = staffPassword
+                    ["CELD_SEED_STAFF_PASSWORD"] = staffPassword,
+                    ["CELD_BOOTSTRAP_TOKEN"] = BootstrapToken
                 });
             });
         }

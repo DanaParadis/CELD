@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using CELD.Api;
 using CELD.Api.Data;
 using Microsoft.AspNetCore.Antiforgery;
@@ -119,6 +121,77 @@ app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
             GetUserId(user),
             user.Identity.Name!,
             user.FindFirstValue(ClaimTypes.Role)!)));
+});
+
+app.MapPost("/api/bootstrap/demo", async (
+    DemoBootstrapRequest request,
+    HttpContext context,
+    IConfiguration configuration,
+    CeldDbContext db,
+    IPasswordHasher<Account> passwordHasher) =>
+{
+    var configuredToken = configuration["CELD_BOOTSTRAP_TOKEN"];
+    if (string.IsNullOrWhiteSpace(configuredToken) || configuredToken.Length < 32)
+    {
+        return Results.NotFound();
+    }
+
+    var suppliedToken = context.Request.Headers["X-CELD-BOOTSTRAP-TOKEN"].ToString();
+    if (!TokensMatch(configuredToken, suppliedToken))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "A valid bootstrap token is required.");
+    }
+
+    if (request.Student1Password is null
+        || request.Student2Password is null
+        || request.StaffPassword is null)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Each account password must be between 12 and 128 characters.");
+    }
+
+    var student1Password = request.Student1Password;
+    var student2Password = request.Student2Password;
+    var staffPassword = request.StaffPassword;
+    var passwords = new[] { student1Password, student2Password, staffPassword };
+    if (passwords.Any(password => password.Length is < 12 or > 128))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Each account password must be between 12 and 128 characters.");
+    }
+
+    if (passwords.Distinct(StringComparer.Ordinal).Count() != passwords.Length)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Use a different password for each account.");
+    }
+
+    var initialized = await SeedData.BootstrapDemoDataAsync(
+        db,
+        passwordHasher,
+        student1Password,
+        student2Password,
+        staffPassword,
+        context.RequestAborted);
+    if (!initialized)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Bootstrap is only available for an empty database.");
+    }
+
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new
+    {
+        accountsCreated = 3,
+        equipmentCreated = 6,
+        usernames = new[] { "staff1", "student1", "student2" }
+    });
 });
 
 app.MapPost("/api/auth/login", async (
@@ -450,6 +523,14 @@ app.Run();
 
 static int GetUserId(ClaimsPrincipal user) =>
     int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+static bool TokensMatch(string expected, string supplied)
+{
+    var expectedBytes = Encoding.UTF8.GetBytes(expected);
+    var suppliedBytes = Encoding.UTF8.GetBytes(supplied);
+    return expectedBytes.Length == suppliedBytes.Length
+        && CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
+}
 
 static async Task<IResult?> ValidateCsrfAsync(
     HttpContext context,

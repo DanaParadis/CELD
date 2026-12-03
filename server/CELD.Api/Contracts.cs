@@ -2,6 +2,10 @@ namespace CELD.Api;
 
 public sealed record CsrfTokenDto(string RequestToken);
 public sealed record LoginRequest(string Username, string Password);
+public sealed record DemoBootstrapRequest(
+    string? Student1Password,
+    string? Student2Password,
+    string? StaffPassword);
 public sealed record CurrentUserDto(int Id, string DisplayName, string Role);
 public sealed record AuthSessionDto(bool IsAuthenticated, CurrentUserDto? User);
 public sealed record ReserveRequest(int EquipmentId);
