@@ -1,4 +1,4 @@
-param location string = 'canadacentral'
+param location string = 'spaincentral'
 param sqlServerName string
 param sqlAdminLogin string
 @secure()

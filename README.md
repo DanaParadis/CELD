@@ -178,9 +178,9 @@ GitHub Actions run or deliberate failing-check demonstration has executed.
 ## Azure deployment
 
 The app is packaged as one container and deployed from GitHub Actions to Azure
-Container Apps in Canada Central, with Azure SQL Database for persistence. The
-API and React client share one origin. Production applies EF Core migrations
-but does **not** seed demo accounts or equipment.
+Container Apps and Azure SQL Database in Spain Central, an allowed region for
+this subscription. The API and React client share one origin. Production
+applies EF Core migrations but does **not** seed demo accounts or equipment.
 
 The workflow is manual. One-time setup:
 
@@ -214,9 +214,9 @@ The workflow is manual. One-time setup:
    | Name | Value |
    |---|---|
    | `AZURE_RESOURCE_GROUP` | `celd-prod` |
-   | `AZURE_CONTAINER_APP_NAME` | `campus-equipment-lending-851927` |
-   | `AZURE_SQL_SERVER_NAME` | `celdserver851927` |
-   | `AZURE_SQL_ADMIN_LOGIN` | `CELDADMIN851927` |
+   | `AZURE_CONTAINER_APP_NAME` | `celd851927` |
+   | `AZURE_SQL_SERVER_NAME` | `celdserver851927sp` |
+   | `AZURE_SQL_ADMIN_LOGIN` | `celdadmin851927` |
 
    Add `AZURE_SQL_ADMIN_PASSWORD` as an Actions secret. Use the same SQL admin
    password consistently; never add it as a repository variable.
