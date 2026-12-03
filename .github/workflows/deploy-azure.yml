@@ -83,11 +83,6 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --query loginServer \
             --output tsv)"
-          az acr login --name "$AZURE_ACR_NAME"
-          image="${registry_server}/celd:${GITHUB_SHA}"
-          docker build --tag "$image" .
-          docker push "$image"
-
           acr_username="$(az acr credential show \
             --name "$AZURE_ACR_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
@@ -99,6 +94,12 @@ jobs:
             --query 'passwords[0].value' \
             --output tsv)"
           echo "::add-mask::$acr_password"
+          printf '%s' "$acr_password" | docker login "$registry_server" \
+            --username "$acr_username" \
+            --password-stdin
+          image="${registry_server}/celd:${GITHUB_SHA}"
+          docker build --tag "$image" .
+          docker push "$image"
 
           server_fqdn="$(az sql server show \
             --name "$AZURE_SQL_SERVER_NAME" \
