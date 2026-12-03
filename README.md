@@ -181,6 +181,9 @@ The app is packaged as one container and deployed from GitHub Actions to Azure
 Container Apps and Azure SQL Database in Spain Central, an allowed region for
 this subscription. The API and React client share one origin. Production
 applies EF Core migrations but does **not** seed demo accounts or equipment.
+GitHub Actions builds the image and pushes it directly to Azure Container
+Registry because this subscription doesn't allow ACR Tasks. It uses the
+registry admin account for Container Apps image pulls.
 
 The workflow is manual. One-time setup:
 
@@ -192,6 +195,7 @@ The workflow is manual. One-time setup:
    az provider register --namespace Microsoft.App --wait
    az provider register --namespace Microsoft.OperationalInsights --wait
    az provider register --namespace Microsoft.Sql --wait
+   az provider register --namespace Microsoft.ContainerRegistry --wait
    ```
 
 2. Create a GitHub Actions service-principal credential scoped to the existing

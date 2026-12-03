@@ -58,32 +58,102 @@ jobs:
               sqlAdminLogin="$AZURE_SQL_ADMIN_LOGIN" \
               sqlAdminPassword="$AZURE_SQL_ADMIN_PASSWORD" \
             --output none
-      - name: Build and deploy container app
+      - name: Build image and deploy container app
+        env:
+          AZURE_ACR_NAME: cac79ab304a8acr
         run: |
-          az containerapp up \
-            --name "$AZURE_CONTAINER_APP_NAME" \
+          if ! az acr show \
+            --name "$AZURE_ACR_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --location "$AZURE_LOCATION" \
-            --environment "${AZURE_CONTAINER_APP_NAME}-env" \
-            --source .
-      - name: Configure SQL connection and print URL
-        run: |
+            --output none >/dev/null 2>&1; then
+            az acr create \
+              --name "$AZURE_ACR_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --location "$AZURE_LOCATION" \
+              --sku Basic \
+              --output none
+          fi
+          az acr update \
+            --name "$AZURE_ACR_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --admin-enabled true \
+            --output none
+          registry_server="$(az acr show \
+            --name "$AZURE_ACR_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query loginServer \
+            --output tsv)"
+          az acr login --name "$AZURE_ACR_NAME"
+          image="${registry_server}/celd:${GITHUB_SHA}"
+          docker build --tag "$image" .
+          docker push "$image"
+
+          acr_username="$(az acr credential show \
+            --name "$AZURE_ACR_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query username \
+            --output tsv)"
+          acr_password="$(az acr credential show \
+            --name "$AZURE_ACR_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query 'passwords[0].value' \
+            --output tsv)"
+          echo "::add-mask::$acr_password"
+
           server_fqdn="$(az sql server show \
             --name "$AZURE_SQL_SERVER_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --query fullyQualifiedDomainName \
             --output tsv)"
           connection_string="Server=tcp:${server_fqdn},1433;Initial Catalog=celd;Persist Security Info=False;User ID=${AZURE_SQL_ADMIN_LOGIN};Password=${AZURE_SQL_ADMIN_PASSWORD};MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
-          az containerapp secret set \
+          environment="${AZURE_CONTAINER_APP_NAME}-env"
+
+          if ! az containerapp env show \
+            --name "$environment" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --output none >/dev/null 2>&1; then
+            az containerapp env create \
+              --name "$environment" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --location "$AZURE_LOCATION" \
+              --output none
+          fi
+
+          if az containerapp show \
             --name "$AZURE_CONTAINER_APP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --secrets "celd-connection-string=${connection_string}" \
-            --output none
-          az containerapp update \
-            --name "$AZURE_CONTAINER_APP_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --set-env-vars "ConnectionStrings__Celd=secretref:celd-connection-string" \
-            --output none
+            --output none >/dev/null 2>&1; then
+            az containerapp secret set \
+              --name "$AZURE_CONTAINER_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --secrets "celd-connection-string=${connection_string}" \
+              --output none
+            az containerapp update \
+              --name "$AZURE_CONTAINER_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --image "$image" \
+              --set-env-vars "ConnectionStrings__Celd=secretref:celd-connection-string" \
+              --output none
+          else
+            az containerapp create \
+              --name "$AZURE_CONTAINER_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --environment "$environment" \
+              --image "$image" \
+              --target-port 8080 \
+              --ingress external \
+              --min-replicas 0 \
+              --max-replicas 1 \
+              --registry-server "$registry_server" \
+              --registry-username "$acr_username" \
+              --registry-password "$acr_password" \
+              --secrets "celd-connection-string=${connection_string}" \
+              --env-vars "ConnectionStrings__Celd=secretref:celd-connection-string" \
+              --output none
+          fi
+
+      - name: Print application URL
+        run: |
           app_fqdn="$(az containerapp show \
             --name "$AZURE_CONTAINER_APP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
