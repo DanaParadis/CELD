@@ -40,8 +40,9 @@ builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        var secureCookie = !builder.Environment.IsDevelopment()
-            && !builder.Environment.IsEnvironment("Testing");
+       var secureCookie = !builder.Environment.IsDevelopment()
+    && !builder.Environment.IsEnvironment("Testing")
+    && !builder.Environment.IsEnvironment("SqlServerTesting");
         options.Cookie.Name = "CELD.Session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
@@ -73,12 +74,15 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Student", policy => policy.RequireRole(AccountRoles.Student))
     .AddPolicy("Staff", policy => policy.RequireRole(AccountRoles.Staff));
 
+
 var app = builder.Build();
+
 app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -87,6 +91,7 @@ if (app.Environment.IsDevelopment())
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
+
     if (app.Environment.IsEnvironment("Testing"))
     {
         await db.Database.EnsureCreatedAsync();
@@ -97,9 +102,14 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
 }
 
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+if (app.Environment.IsDevelopment()
+    || app.Environment.IsEnvironment("Testing")
+    || app.Environment.IsEnvironment("SqlServerTesting"))
 {
-    await SeedData.InitializeAsync(app.Services, builder.Configuration, app.Environment);
+    await SeedData.InitializeAsync(
+        app.Services,
+        builder.Configuration,
+        app.Environment);
 }
 
 app.MapGet("/api/auth/csrf", (HttpContext context, IAntiforgery antiforgery) =>

@@ -1,3 +1,4 @@
+
 using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,9 @@ public static class SeedData
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        if (!environment.IsDevelopment()
+            && !environment.IsEnvironment("Testing")
+            && !environment.IsEnvironment("SqlServerTesting"))
         {
             return;
         }
@@ -26,7 +29,9 @@ public static class SeedData
             await db.SaveChangesAsync();
         }
 
-        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Account>>();
+        var passwordHasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher<Account>>();
+
         await EnsureAccountAsync(
             db,
             passwordHasher,
@@ -35,6 +40,7 @@ public static class SeedData
             "Student One",
             AccountRoles.Student,
             "CELD_SEED_STUDENT1_PASSWORD");
+
         await EnsureAccountAsync(
             db,
             passwordHasher,
@@ -43,6 +49,7 @@ public static class SeedData
             "Student Two",
             AccountRoles.Student,
             "CELD_SEED_STUDENT2_PASSWORD");
+
         await EnsureAccountAsync(
             db,
             passwordHasher,
@@ -61,7 +68,13 @@ public static class SeedData
         string staffPassword,
         CancellationToken cancellationToken)
     {
-        var passwords = new[] { student1Password, student2Password, staffPassword };
+        var passwords = new[]
+        {
+            student1Password,
+            student2Password,
+            staffPassword
+        };
+
         if (passwords.Any(password => password.Length is < 12 or > 128)
             || passwords.Distinct(StringComparer.Ordinal).Count() != passwords.Length)
         {
@@ -83,6 +96,7 @@ public static class SeedData
         }
 
         db.EquipmentItems.AddRange(CreateDemoEquipmentItems());
+
         db.Accounts.AddRange(
             CreateAccount(
                 "student1",
@@ -105,6 +119,7 @@ public static class SeedData
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return true;
     }
 
@@ -168,7 +183,9 @@ public static class SeedData
             PasswordHash = string.Empty,
             Role = role
         };
+
         account.PasswordHash = passwordHasher.HashPassword(account, password);
+
         return account;
     }
 
@@ -183,7 +200,9 @@ public static class SeedData
     {
         var existingAccount = await db.Accounts.SingleOrDefaultAsync(
             account => account.Username == username);
+
         var password = configuration[passwordKey];
+
         if (existingAccount is not null)
         {
             if (string.IsNullOrWhiteSpace(password))
@@ -192,7 +211,10 @@ public static class SeedData
             }
 
             ValidatePassword(password, passwordKey);
-            existingAccount.PasswordHash = passwordHasher.HashPassword(existingAccount, password);
+
+            existingAccount.PasswordHash =
+                passwordHasher.HashPassword(existingAccount, password);
+
             await db.SaveChangesAsync();
             return;
         }
@@ -202,6 +224,7 @@ public static class SeedData
             throw new InvalidOperationException(
                 $"Set {passwordKey} before starting CELD for the first time.");
         }
+
         ValidatePassword(password, passwordKey);
 
         db.Accounts.Add(CreateAccount(
@@ -210,10 +233,13 @@ public static class SeedData
             role,
             password,
             passwordHasher));
+
         await db.SaveChangesAsync();
     }
 
-    private static void ValidatePassword(string password, string passwordKey)
+    private static void ValidatePassword(
+        string password,
+        string passwordKey)
     {
         if (password.Length < 6)
         {
