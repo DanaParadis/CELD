@@ -49,6 +49,15 @@ provider or mock persistence.
   Database enforcement resolves concurrent inserts; uniqueness/SQLite-lock
   failures are returned as a controlled conflict. Availability is computed
   from persisted active Reservations.
+- **Student active-reservation quota:** a Student may hold at most 3 active
+  Reservations. `Reserved` and `CheckedOut` rows count; cancellation and return
+  release quota capacity. The limit is read from
+  `Lending:MaxActiveReservationsPerStudent`, a positive configuration value.
+  Reservation creation uses a transaction; SQL Server also uses an account-row
+  lock to serialize a Student's competing quota checks. A fourth active
+  request returns 409 Conflict.
+  The quota endpoint lets the React UI reflect server state; the API remains
+  authoritative.
 - **BR-RES-003 / BR-RES-006:** cancel, pickup, and return handlers accept only
   their expected source status. The transition write includes the expected
   status in its database predicate, so stale competing actions cannot both

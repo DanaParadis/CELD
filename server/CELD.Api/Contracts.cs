@@ -36,3 +36,4 @@ public sealed record ReservationDto(
     EquipmentSummaryDto Equipment,
     AccountSummaryDto Student,
     IReadOnlyList<HistoryEventDto> History);
+public sealed record ReservationQuotaDto(int ActiveCount, int Maximum);

@@ -28,6 +28,10 @@ React + TypeScript -- same-origin /api --> ASP.NET Core Minimal API
 - **BR-RES-002:** a unique filtered relational index permits at most one
   `Reserved`/`CheckedOut` reservation per item. The database, not the client
   availability display, decides the winner of competing requests.
+- **Active reservation quota:** each Student may hold at most 3 active
+  reservations. Both `Reserved` and `CheckedOut` count toward the limit.
+  `Lending:MaxActiveReservationsPerStudent` in application configuration controls
+  the limit; the API enforces it transactionally and the React UI reflects it.
 - **BR-RES-003:** cancellation, pickup, and return write only from their
   specified source status. The expected status is part of the update predicate.
 - **BR-RES-004:** reservation creation plus its initial History Event use one
@@ -107,6 +111,7 @@ not-found, validation, and conflict conditions.
 | `GET` | `/api/equipment/{id}` | Public | Get current item details/availability |
 | `POST` | `/api/reservations` | Student + CSRF | Create for `{ "equipmentId": 1 }` |
 | `GET` | `/api/reservations` | Student | List only the current Student's records |
+| `GET` | `/api/reservations/quota` | Student | Return active count and configured maximum |
 | `GET` | `/api/reservations/{id}` | Owner Student or Staff | Read a reservation and chronological history |
 | `POST` | `/api/reservations/{id}/cancel` | Owner Student + CSRF | `Reserved → Cancelled` |
 | `GET` | `/api/staff/reservations?status=` | Staff | List/filter the lending queue |
@@ -136,7 +141,7 @@ The API tests use real EF Core SQLite relational behavior in an isolated
 in-memory test database; deployed and local application instances use SQL
 Server. They cover concurrent reservation and status requests, ownership/role
 denial, valid and invalid transitions, cookie/CSRF behavior, restart
-persistence, and failed History Event writes. The performance test warms the
+persistence, the 3-reservation quota, and failed History Event writes. The performance test warms the
 API and checks catalog and Staff list latency against the SRS's two-second
 local bound with 56 items and 100 historical reservations. Client tests cover
 loading/error/empty states, search/filter requests, sign-in, reservation
@@ -154,6 +159,8 @@ not make it a pass until the command is executed.
    entered at seed time.
 3. Reserve an Available item and verify it appears in **My reservations** and
    becomes Unavailable in the catalog.
+   The Student limit is 3 active items (`Reserved` or `CheckedOut`); a fourth
+   active reservation is rejected by the API.
 4. Sign out; sign in as `staff1`. In the Staff queue, record pickup and then
    return. Confirm the chronological history and that the item becomes
    Available.

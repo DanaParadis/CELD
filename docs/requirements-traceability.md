@@ -65,6 +65,7 @@ deployment until the deployed browser procedure is executed.
 | BR-RES-006 | Invalid source states return 409 without a new event | Repeated cancel/pickup and history-count checks | Pass |
 | BR-RES-007 | Availability/status projected from persisted reservations | Catalog/detail after mutation integration checks | Pass |
 | BR-RES-008 | No product delete endpoint or UI | API delete returns method-not-allowed | Pass |
+| BR-RES-009 | Maximum 3 active reservations per Student; Reserved and CheckedOut count | Configured server quota, transactional count/check, quota endpoint, UI boundary state | Pass |
 
 ## Nonfunctional requirements
 

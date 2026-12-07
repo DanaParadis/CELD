@@ -5,6 +5,13 @@ export function getMyReservations(): Promise<Reservation[]> {
   return apiRequest<Reservation[]>('/api/reservations')
 }
 
+export function getReservationQuota(): Promise<{
+  activeCount: number
+  maximum: number
+}> {
+  return apiRequest('/api/reservations/quota')
+}
+
 export function getStaffReservations(status = ''): Promise<Reservation[]> {
   const query = status ? `?status=${encodeURIComponent(status)}` : ''
   return apiRequest<Reservation[]>(`/api/staff/reservations${query}`)

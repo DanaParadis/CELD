@@ -319,7 +319,8 @@ app.MapPost("/api/reservations", async (
     ClaimsPrincipal user,
     HttpContext context,
     IAntiforgery antiforgery,
-    CeldDbContext db) =>
+    CeldDbContext db,
+    IConfiguration configuration) =>
 {
     var csrfFailure = await ValidateCsrfAsync(context, antiforgery);
     if (csrfFailure is not null)
@@ -335,11 +336,36 @@ app.MapPost("/api/reservations", async (
             title: "Equipment item not found.");
     }
 
+    var maximum = GetMaximumActiveReservations(configuration);
+    var studentId = GetUserId(user);
+
+    await using var transaction = await db.Database.BeginTransactionAsync(
+        System.Data.IsolationLevel.Serializable);
+
+    if (db.Database.IsSqlServer())
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT Id FROM Accounts WITH (UPDLOCK, HOLDLOCK) WHERE Id = {studentId}");
+    }
+
+    var activeCount = await db.Reservations.CountAsync(reservation =>
+        reservation.StudentId == studentId
+        && (reservation.Status == ReservationStatuses.Reserved
+            || reservation.Status == ReservationStatuses.CheckedOut));
+    if (activeCount >= maximum)
+    {
+        await transaction.RollbackAsync();
+        return Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "The maximum active reservation limit has been reached.",
+            detail: $"A Student may have at most {maximum} active reservations.");
+    }
+
     var now = DateTimeOffset.UtcNow;
     var reservation = new Reservation
     {
         EquipmentItemId = request.EquipmentId,
-        StudentId = GetUserId(user),
+        StudentId = studentId,
         Status = ReservationStatuses.Reserved,
         CreatedAtUtc = now
     };
@@ -349,13 +375,14 @@ app.MapPost("/api/reservations", async (
         Reservation = reservation,
         Status = ReservationStatuses.Reserved,
         EventType = "Created",
-        ActorId = GetUserId(user),
+        ActorId = studentId,
         OccurredAtUtc = now
     });
 
     try
     {
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
     catch (DbUpdateException exception) when (IsReservationConflict(exception))
     {
@@ -388,6 +415,21 @@ app.MapGet("/api/reservations", async (ClaimsPrincipal user, CeldDbContext db) =
         .ToListAsync();
 
     return Results.Ok(reservations.Select(ToReservationDto));
+}).RequireAuthorization("Student");
+
+app.MapGet("/api/reservations/quota", async (
+    ClaimsPrincipal user,
+    CeldDbContext db,
+    IConfiguration configuration) =>
+{
+    var studentId = GetUserId(user);
+    var activeCount = await db.Reservations.CountAsync(reservation =>
+        reservation.StudentId == studentId
+        && ReservationStatuses.IsActive(reservation.Status));
+
+    return Results.Ok(new ReservationQuotaDto(
+        activeCount,
+        GetMaximumActiveReservations(configuration)));
 }).RequireAuthorization("Student");
 
 app.MapGet("/api/staff/reservations", async (
@@ -580,6 +622,19 @@ static IResult ReservationConflict() =>
     Results.Problem(
         statusCode: StatusCodes.Status409Conflict,
         title: "The equipment is no longer available.");
+
+static int GetMaximumActiveReservations(IConfiguration configuration)
+{
+    var maximum = configuration.GetValue<int?>(
+        "Lending:MaxActiveReservationsPerStudent");
+    if (maximum is null or < 1)
+    {
+        throw new InvalidOperationException(
+            "Lending:MaxActiveReservationsPerStudent must be a positive integer.");
+    }
+
+    return maximum.Value;
+}
 
 static async Task<IResult> TransitionReservationAsync(
     CeldDbContext db,

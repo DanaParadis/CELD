@@ -152,6 +152,38 @@ public sealed class ApiWorkflowTests
         Assert.Single(afterRestart.EnumerateArray());
     }
 
+    [Fact]
+    public async Task Student_cannot_exceed_active_reservation_limit()
+    {
+        await using var testContext = await ApiTestContext.CreateAsync();
+        using var student = await testContext.SignInAsAsync(
+            "student1",
+            testContext.Student1Password);
+
+        for (var equipmentId = 1; equipmentId <= 3; equipmentId++)
+        {
+            var response = await testContext.PostWithCsrfAsync(
+                student,
+                "/api/reservations",
+                new { equipmentId });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        var blocked = await testContext.PostWithCsrfAsync(
+            student,
+            "/api/reservations",
+            new { equipmentId = 4 });
+
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains(
+            "maximum active reservation limit",
+            await blocked.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+
+        var mine = await student.GetFromJsonAsync<JsonElement>("/api/reservations");
+        Assert.Equal(3, mine.GetArrayLength());
+    }
+
     // Verifies concurrent Students cannot reserve the same Item twice.
     [Fact]
     public async Task Competing_students_cannot_create_two_active_reservations()

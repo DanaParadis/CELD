@@ -10,6 +10,8 @@ interface EquipmentDetailsPageProps {
   isLoading: boolean
   workingId: number | null
   error: string
+  activeReservationCount: number
+  maximumActiveReservations: number
   onReserve: (equipment: Equipment) => void
 }
 
@@ -19,6 +21,8 @@ function EquipmentDetailsPage({
   isLoading,
   workingId,
   error,
+  activeReservationCount,
+  maximumActiveReservations,
   onReserve,
 }: EquipmentDetailsPageProps) {
   if (isLoading) {
@@ -67,7 +71,16 @@ function EquipmentDetailsPage({
         {equipment.isAvailable ? 'Available' : 'Unavailable'}
       </p>
 
-      {user?.role === 'Student' && equipment.isAvailable && (
+      {user?.role === 'Student'
+        && activeReservationCount >= maximumActiveReservations && (
+          <p className="error-message" role="alert">
+            You have reached the limit of {maximumActiveReservations} active reservations.
+          </p>
+        )}
+
+      {user?.role === 'Student'
+        && equipment.isAvailable
+        && activeReservationCount < maximumActiveReservations && (
         <button
           className="login-button"
           disabled={workingId === equipment.id}

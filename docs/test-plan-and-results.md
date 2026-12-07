@@ -45,10 +45,13 @@ Use the running app at `http://localhost:5173` after starting the API with
 2. Submit an invalid password; verify a generic sign-in error and no session.
 3. Sign in as `student1`, reserve an Available item, and verify the reservation
    and updated Unavailable catalog state.
-4. Sign out and sign in as `staff1`; record pickup, inspect the event history,
+4. Reserve up to the Student limit of 3 active items. Verify the fourth
+   reservation is blocked and that cancellation or return releases quota
+   capacity.
+5. Sign out and sign in as `staff1`; record pickup, inspect the event history,
    record return, and verify availability returns.
-5. Sign out and sign in as `student1`; reserve the returned item again.
-6. Confirm protected Staff actions are not offered to Students. Attempting to
+6. Sign out and sign in as `student1`; reserve the returned item again.
+7. Confirm protected Staff actions are not offered to Students. Attempting to
    bypass the UI remains a server-side check covered by the API integration
    tests, including cross-Student detail/cancel and Student-to-Staff attempts.
 
@@ -60,10 +63,11 @@ negative paths remain covered by the provider-faithful integration tests.
 | Check | Command | Result | Environment / revision |
 |---|---|---|---|
 | API build | `dotnet build server\CELD.Api\CELD.Api.csproj` | Pass; 0 warnings, 0 errors | Windows; .NET SDK 10.0.401 |
-| Provider-faithful API suite | `dotnet test server\CELD.Api.Tests\CELD.Api.Tests.csproj` | Pass; 9 passed, 0 failed | SQLite relational provider |
-| Frontend tests | `npm.cmd test -- --run` in `client` | Pass; 10 passed | Vitest/jsdom |
+| Provider-faithful API suite | `dotnet test server\CELD.Api.Tests\CELD.Api.Tests.csproj` | Pass; 12 passed, 0 failed | SQLite relational provider |
+| Frontend tests | `npm.cmd test -- --run` in `client` | Pass; 13 passed | Vitest/jsdom |
 | Frontend lint | `npm.cmd run lint` in `client` | Pass | ESLint |
 | Frontend production build | `npm.cmd run build` in `client` | Pass; TypeScript check and Vite production build | TypeScript + Vite |
+| Active reservation quota | Filtered API workflow test `Student_cannot_exceed_active_reservation_limit` | Pass; 3 creations succeed and fourth returns 409 Conflict | Local SQLite / TestServer |
 | Warmed 56/100 performance check | filtered `dotnet test` command above | Pass; catalog 2 ms, Staff list 5 ms (both below 2-second bound) | Local SQLite / TestServer |
 | Manual browser workflow | procedure above | Pass; results recorded below | Local browser, isolated SQLite, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
 | GitHub Actions CI | CELD CI run [#8](https://github.com/DanaParadis/CELD/actions/runs/46311261265) | Pass; all verification steps succeeded | `main`, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
@@ -125,6 +129,16 @@ completed successfully at commit
 
 ## Findings and design trade-offs
 
+- **Active-reservation quota:** the maximum is approved at 3 and configured
+  under `Lending:MaxActiveReservationsPerStudent`. Both `Reserved` and
+  `CheckedOut` count. Cancellation and return release quota capacity. The
+  Student quota endpoint is informational; `/api/reservations` remains
+  authoritative and the POST handler performs the server-side limit check.
+- **Quota concurrency:** SQL Server uses account-row locking to serialize
+  competing requests for the same Student. Provider-faithful concurrency tests
+  should cover simultaneous distinct-item quota attempts before production
+  rollout; the current boundary test verifies the persisted count and 409
+  response sequentially.
 - **Profile-F trade-off:** direct endpoint handlers avoid adding unassigned
   service/repository layers, but `Program.cs` is now the main navigation point
   for many HTTP and policy decisions. Revisit only if review shows concrete

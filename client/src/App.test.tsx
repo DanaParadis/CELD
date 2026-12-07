@@ -11,6 +11,7 @@ import { getEquipment, getEquipmentById } from './services/equipmentService'
 import {
   createReservation,
   getMyReservations,
+  getReservationQuota,
   getStaffReservations,
   transitionReservation,
 } from './services/reservationService'
@@ -32,6 +33,7 @@ vi.mock('./services/equipmentService', () => ({
 vi.mock('./services/reservationService', () => ({
   createReservation: vi.fn(),
   getMyReservations: vi.fn(),
+  getReservationQuota: vi.fn(),
   getStaffReservations: vi.fn(),
   transitionReservation: vi.fn(),
 }))
@@ -120,6 +122,10 @@ describe('CELD application workflows', () => {
     })
 
     vi.mocked(getMyReservations).mockResolvedValue([])
+    vi.mocked(getReservationQuota).mockResolvedValue({
+      activeCount: 0,
+      maximum: 3,
+    })
     vi.mocked(getStaffReservations).mockResolvedValue([])
     vi.mocked(createReservation).mockResolvedValue({
       ...staffReservation,

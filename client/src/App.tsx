@@ -15,6 +15,7 @@ import { getEquipment, getEquipmentById } from './services/equipmentService'
 import {
   createReservation,
   getMyReservations,
+  getReservationQuota,
   getStaffReservations,
   transitionReservation,
 } from './services/reservationService'
@@ -40,6 +41,8 @@ interface EquipmentDetailsRouteProps {
   user: CurrentUser | null
   workingId: number | null
   refreshKey: number
+  activeReservationCount: number
+  maximumActiveReservations: number
   onReserve: (item: Equipment) => void
 }
 
@@ -48,6 +51,8 @@ function EquipmentDetailsRoute({
   user,
   workingId,
   refreshKey,
+  activeReservationCount,
+  maximumActiveReservations,
   onReserve,
 }: EquipmentDetailsRouteProps) {
   const { id } = useParams()
@@ -93,6 +98,8 @@ function EquipmentDetailsRoute({
       isLoading={invalidId ? false : isLoading}
       workingId={workingId}
       error={invalidId ? 'Invalid equipment ID.' : error}
+      activeReservationCount={activeReservationCount}
+      maximumActiveReservations={maximumActiveReservations}
       onReserve={onReserve}
     />
   )
@@ -129,6 +136,8 @@ function AppContent() {
   const [actionError, setActionError] = useState('')
   const [workingId, setWorkingId] = useState<number | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [activeReservationCount, setActiveReservationCount] = useState(0)
+  const [maximumActiveReservations, setMaximumActiveReservations] = useState(3)
 
   const equipmentKey = JSON.stringify([
     search,
@@ -236,6 +245,30 @@ function AppContent() {
       active = false
     }
   }, [user, reservationFilter, refreshKey, reservationKey])
+
+  useEffect(() => {
+    let active = true
+
+    if (!user || user.role !== 'Student') {
+      setActiveReservationCount(0)
+      return
+    }
+
+    getReservationQuota()
+      .then((quota) => {
+        if (active) {
+          setActiveReservationCount(quota.activeCount)
+          setMaximumActiveReservations(quota.maximum)
+        }
+      })
+      .catch(() => {
+        if (active) setActiveReservationCount(0)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [user, refreshKey])
 
   async function handleSignIn() {
     setAuthError('')
@@ -353,6 +386,8 @@ function AppContent() {
                 user={user}
                 workingId={workingId}
                 refreshKey={refreshKey}
+                activeReservationCount={activeReservationCount}
+                maximumActiveReservations={maximumActiveReservations}
                 onReserve={handleReserve}
               />
             }
