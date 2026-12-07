@@ -101,7 +101,8 @@ to override the database connection string explicitly.
 
    ```powershell
    Set-Location client
-   npm.cmd ci
+   npm.cmd install
+   npm.cmd audit fix
    npm.cmd run dev
    ```
 
@@ -114,22 +115,22 @@ All JSON uses camel-case fields. Errors use `application/problem+json` (or
 validation problem details) and distinguish authentication, authorization,
 not-found, validation, and conflict conditions.
 
-| Method | Route | Access | Purpose |
-|---|---|---|---|
-| `GET` | `/api/auth/csrf` | Public | Issue an antiforgery request token |
-| `POST` | `/api/auth/login` | Public + CSRF | Sign in with a provisioned account |
-| `GET` | `/api/auth/me` | Public | Return current display name/role, or `null` when anonymous |
-| `POST` | `/api/auth/logout` | Signed in + CSRF | End the session |
-| `GET` | `/api/equipment?search=&category=` | Public | Search/filter authoritative catalog |
-| `GET` | `/api/equipment/{id}` | Public | Get current item details/availability |
-| `POST` | `/api/reservations` | Student + CSRF | Create for `{ "equipmentId": 1 }` |
-| `GET` | `/api/reservations` | Student | List only the current Student's records |
-| `GET` | `/api/reservations/quota` | Student | Return active count and configured maximum |
-| `GET` | `/api/reservations/{id}` | Owner Student or Staff | Read a reservation and chronological history |
-| `POST` | `/api/reservations/{id}/cancel` | Owner Student + CSRF | `Reserved → Cancelled` |
-| `GET` | `/api/staff/reservations?status=` | Staff | List/filter the lending queue |
-| `POST` | `/api/reservations/{id}/pickup` | Staff + CSRF | `Reserved → CheckedOut` |
-| `POST` | `/api/reservations/{id}/return` | Staff + CSRF | `CheckedOut → Returned` |
+| Method | Route                              | Access                 | Purpose                                                    |
+| ------ | ---------------------------------- | ---------------------- | ---------------------------------------------------------- |
+| `GET`  | `/api/auth/csrf`                   | Public                 | Issue an antiforgery request token                         |
+| `POST` | `/api/auth/login`                  | Public + CSRF          | Sign in with a provisioned account                         |
+| `GET`  | `/api/auth/me`                     | Public                 | Return current display name/role, or `null` when anonymous |
+| `POST` | `/api/auth/logout`                 | Signed in + CSRF       | End the session                                            |
+| `GET`  | `/api/equipment?search=&category=` | Public                 | Search/filter authoritative catalog                        |
+| `GET`  | `/api/equipment/{id}`              | Public                 | Get current item details/availability                      |
+| `POST` | `/api/reservations`                | Student + CSRF         | Create for `{ "equipmentId": 1 }`                          |
+| `GET`  | `/api/reservations`                | Student                | List only the current Student's records                    |
+| `GET`  | `/api/reservations/quota`          | Student                | Return active count and configured maximum                 |
+| `GET`  | `/api/reservations/{id}`           | Owner Student or Staff | Read a reservation and chronological history               |
+| `POST` | `/api/reservations/{id}/cancel`    | Owner Student + CSRF   | `Reserved → Cancelled`                                     |
+| `GET`  | `/api/staff/reservations?status=`  | Staff                  | List/filter the lending queue                              |
+| `POST` | `/api/reservations/{id}/pickup`    | Staff + CSRF           | `Reserved → CheckedOut`                                    |
+| `POST` | `/api/reservations/{id}/return`    | Staff + CSRF           | `CheckedOut → Returned`                                    |
 
 Protected writes send the request token in `X-CSRF-TOKEN`; the browser client
 fetches it from `/api/auth/csrf` before each write. Caller-supplied Student IDs
@@ -235,12 +236,12 @@ The workflow is manual. One-time setup:
 
 3. Add these repository Actions variables:
 
-   | Name | Value |
-   |---|---|
-   | `AZURE_RESOURCE_GROUP` | `celd-prod` |
-   | `AZURE_CONTAINER_APP_NAME` | `celd851927` |
-   | `AZURE_SQL_SERVER_NAME` | `celdserver851927sp` |
-   | `AZURE_SQL_ADMIN_LOGIN` | `celdadmin851927` |
+   | Name                       | Value                |
+   | -------------------------- | -------------------- |
+   | `AZURE_RESOURCE_GROUP`     | `celd-prod`          |
+   | `AZURE_CONTAINER_APP_NAME` | `celd851927`         |
+   | `AZURE_SQL_SERVER_NAME`    | `celdserver851927sp` |
+   | `AZURE_SQL_ADMIN_LOGIN`    | `celdadmin851927`    |
 
    Add `AZURE_SQL_ADMIN_PASSWORD` as an Actions secret. Use the same SQL admin
    password consistently; never add it as a repository variable.
@@ -295,6 +296,7 @@ share the error; don't switch regions outside the subscription's allowed list.
 ## Recent Improvements
 
 ### Frontend
+
 - Implemented separate pages for Equipment Catalog, Equipment Details, My Reservations, Staff Reservations, and Login.
 - Integrated React Router for navigation between pages.
 - Added role-based navigation for Students and Staff.
@@ -302,18 +304,21 @@ share the error; don't switch regions outside the subscription's allowed list.
 - Improved reservation management interfaces for Students and Staff.
 
 ### Backend and Database
+
 - Configured Azure SQL / SQL Server with Entity Framework Core migrations.
 - Limited demo database initialization and seed accounts to development and tests.
 - Updated development account passwords through environment variables.
 - Maintained ASP.NET Core Minimal APIs for authentication, equipment, and reservation operations.
 
 ### Reservation Functionality
+
 - Implemented equipment reservation creation.
 - Added reservation cancellation for Students.
 - Added equipment pickup and return operations for Staff.
 - Displayed reservation status and history.
 
 ### Development and Testing
+
 - Verified frontend and backend communication.
 - Successfully tested user authentication.
 - Successfully tested equipment reservations.

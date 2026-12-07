@@ -11,7 +11,8 @@ Start the API from the repository root with `.\scripts\Start-CeldLocal.ps1`,
 then run from this directory:
 
 ```powershell
-npm.cmd ci
+npm.cmd install
+npm.cmd audit fix
 npm.cmd run dev
 ```
 
