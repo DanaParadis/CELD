@@ -16,6 +16,20 @@ Actions evidence were later verified on `main` at
 `9497bc2070facdcff92daa06a15a111905a611cf`. See the
 [execution record](./test-plan-and-results.md) for details.
 
+## Use-case status
+
+| Use case | Result | Evidence |
+|---|---|---|
+| UC-001 Catalog browse/search | Pass | Anonymous catalog tests and the recorded local browser search |
+| UC-002 Authentication | Pass | Login tests and recorded valid/invalid browser sign-in |
+| UC-003 Student reserve/list/cancel | Pass | Reservation integration tests and the recorded local browser reserve workflow |
+| UC-004 Staff pickup | Pass | Staff authorization, pickup, competing-transition, and history tests |
+| UC-005 Staff return | Pass | Staff return and re-reservation tests plus the recorded local browser workflow |
+
+The UC statuses demonstrate local application behavior and automated product
+coverage. They are not a claim that the complete workflow was verified after
+deployment until the deployed browser procedure is executed.
+
 ## Functional requirements
 
 | Requirement | Implementation | Verification | Status |
@@ -67,7 +81,7 @@ Actions evidence were later verified on `main` at
 | NFR-TRC-001 | This matrix plus AC evidence table and current test report | Pass |
 | NFR-DOC-001 | README, API contract, ADR, traceability, test/setup instructions | Pass |
 | NFR-CI-001 | [GitHub Actions run #8](https://github.com/DanaParadis/CELD/actions/runs/46311261265) passed on current `main` revision; deliberate-failure demonstration remains unrun | Partial |
-| NFR-DEP-001 | No instructor target/environment was supplied; no deployment attempted | Unrun |
+| NFR-DEP-001 | Azure Container Apps deployment succeeded for commit `97c0da86079ec9ba1ee48df506b21dec3be3686f`; the live app and catalog endpoint respond. Post-deploy Reserve/Pickup/Return workflow remains unverified | Partial |
 
 ## Acceptance criteria
 
@@ -87,7 +101,7 @@ Actions evidence were later verified on `main` at
 | AC-12 | Automated test suites plus witnessed/manual end-to-end procedure and revision evidence | Pass; manual browser workflow recorded for `9497bc2070facdcff92daa06a15a111905a611cf` |
 | AC-13 | README setup/build/run/test instructions match implementation | Pass |
 | AC-14 | GitHub Actions pass and deliberate failing-check demo | Partial; run #8 passed, deliberate failure demo unrun |
-| AC-15 | Instructor-approved deployment and post-deploy workflow | Unrun |
+| AC-15 | Azure deployment and post-deploy workflow | Partial; deployment run and live catalog smoke passed, deployed business workflow remains unverified |
 | AC-16 | Warmed 56-item/100-history SQLite performance run | Pass; catalog 2 ms / Staff list 5 ms |
 
 Update Pending rows only after running the named check. Do not mark AC-12,

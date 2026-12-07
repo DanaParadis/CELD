@@ -41,3 +41,8 @@ unique-index requirements.
 - SQLite tests continue to validate relational workflows, but concurrency,
   filtered-index, and transaction behavior must also be verified against Azure
   SQL before production acceptance.
+- Deployment evidence: Azure deployment run
+  [#9](https://github.com/DanaParadis/CELD/actions/runs/47007250528) succeeded
+  at commit `97c0da86079ec9ba1ee48df506b21dec3be3686f`. The live application
+  and catalog endpoint are available, but the Reserve -> Pickup -> Return
+  workflow and persistence have not yet been executed post-deployment.

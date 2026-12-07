@@ -265,8 +265,12 @@ share the error; don't switch regions outside the subscription's allowed list.
   real records require a controlled administrative process.
 - This is a student demo deployment, not a production service. The starter SQL
   setup uses an admin login and broad Azure-services firewall rule.
-- Azure resource provisioning and a live deployment have not been performed
-  from this repository.
+- The Azure deployment is live at
+  [https://celd851927.blackbeach-242c66ab.spaincentral.azurecontainerapps.io/](https://celd851927.blackbeach-242c66ab.spaincentral.azurecontainerapps.io/).
+  Deployment [run #9](https://github.com/DanaParadis/CELD/actions/runs/47007250528)
+  succeeded at commit `97c0da86079ec9ba1ee48df506b21dec3be3686f`; the app shell
+  and `/api/equipment` endpoint have been smoke-tested. Reserve -> Pickup ->
+  Return and persistence have not yet been verified post-deployment.
 
 ## Recent Improvements
 

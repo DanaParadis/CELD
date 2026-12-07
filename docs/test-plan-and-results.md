@@ -68,7 +68,9 @@ negative paths remain covered by the provider-faithful integration tests.
 | Manual browser workflow | procedure above | Pass; results recorded below | Local browser, isolated SQLite, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
 | GitHub Actions CI | CELD CI run [#8](https://github.com/DanaParadis/CELD/actions/runs/46311261265) | Pass; all verification steps succeeded | `main`, revision `9497bc2070facdcff92daa06a15a111905a611cf` |
 | Deliberate failing-check demonstration | Force a CI check to fail, then correct it and show a successful run (AC-14) | Unrun | No deliberate failure demonstration recorded |
-| Deployment / post-deploy workflow | instructor-approved target | Unrun | Target environment not supplied |
+| Azure deployment | Run [#9](https://github.com/DanaParadis/CELD/actions/runs/47007250528) | Pass; deployment completed successfully | Commit `97c0da86079ec9ba1ee48df506b21dec3be3686f` |
+| Deployed smoke check | Load app and `GET /api/equipment` | Pass; app shell and six catalog items returned | [Azure deployment](https://celd851927.blackbeach-242c66ab.spaincentral.azurecontainerapps.io/) |
+| Deployed business workflow | Reserve, pickup, return, re-reserve, and persistence in Azure | Unverified | No post-deployment browser evidence recorded |
 
 The API/client build, automated test, lint, and performance rows above were
 recorded on working-tree changes based on
@@ -103,10 +105,23 @@ were supplied through process environment variables and are not recorded.
 CELD CI run [#8](https://github.com/DanaParadis/CELD/actions/runs/46311261265)
 completed successfully on `main` for the same repository `HEAD` used in the
 browser run: `9497bc2070facdcff92daa06a15a111905a611cf`. Client dependency
-installation, lint, 13 frontend tests, production build, 9 SQLite API tests,
+installation, lint, frontend tests, production build, SQLite API tests,
 and API build all succeeded. The run reports a Node.js 20 deprecation warning
 from the pinned GitHub Actions; it did not fail the workflow. No deliberate
 failing-check demonstration was performed.
+
+## Azure deployment evidence
+
+Deployment run [#9](https://github.com/DanaParadis/CELD/actions/runs/47007250528)
+completed successfully at commit
+`97c0da86079ec9ba1ee48df506b21dec3be3686f`.
+
+- Deployment URL: [https://celd851927.blackbeach-242c66ab.spaincentral.azurecontainerapps.io/](https://celd851927.blackbeach-242c66ab.spaincentral.azurecontainerapps.io/)
+- Smoke result: the app shell loaded and `GET /api/equipment` returned six
+  equipment items.
+- Scope: this verifies infrastructure and catalog availability. It does not
+  verify deployed sign-in, Reserve → Pickup → Return, re-reservation, or
+  persistence across restart.
 
 ## Findings and design trade-offs
 
@@ -128,6 +143,8 @@ failing-check demonstration was performed.
   configuration. There is no registration, password recovery, or login
   throttling; those remain product/security limitations, not implemented
   requirements in this slice.
-- **Unverified release claims:** GitHub Actions, a deliberate failing-check
-  demonstration, manual browser acceptance, and the instructor deployment are
-  not inferred from source files or local tests.
+- **Unverified release claims:** The deliberate failing-check demonstration,
+  the complete deployed business workflow, and post-deployment persistence
+  acceptance are not inferred from source files or local tests. The Azure
+  deployment itself is supported by a successful run, a live URL, and a
+  catalog endpoint smoke check.

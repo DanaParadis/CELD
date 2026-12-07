@@ -89,7 +89,7 @@ try {
 
     $revisionReady = $false
     for ($attempt = 0; $attempt -lt 24; $attempt++) {
-        $latestRevision = (& az containerapp show `
+        $latestRevisionName = (& az containerapp show `
             --name $ContainerApp `
             --resource-group $ResourceGroup `
             --query 'properties.latestRevisionName' `
@@ -98,16 +98,19 @@ try {
             throw 'Could not check the Container App revision status.'
         }
 
-        $readyRevision = (& az containerapp show `
+        $revisionsJson = (& az containerapp revision list `
             --name $ContainerApp `
             --resource-group $ResourceGroup `
-            --query 'properties.latestReadyRevisionName' `
-            --output tsv)
+            --output json)
         if ($LASTEXITCODE -ne 0) {
-            throw 'Could not check whether the Container App revision is ready.'
+            throw 'Could not list the Container App revisions.'
         }
 
-        if (-not [string]::IsNullOrWhiteSpace($latestRevision) -and $latestRevision -eq $readyRevision) {
+        $latestRevision = $revisionsJson |
+            ConvertFrom-Json |
+            Where-Object { $_.name -eq $latestRevisionName } |
+            Select-Object -First 1
+        if ($null -ne $latestRevision -and $latestRevision.properties.active -eq $true -and $latestRevision.properties.provisioningState -eq 'Provisioned' -and $latestRevision.properties.runningState -eq 'Running' -and $latestRevision.properties.healthState -eq 'Healthy') {
             $revisionReady = $true
             break
         }
