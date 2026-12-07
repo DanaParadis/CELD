@@ -38,8 +38,6 @@ jobs:
       - name: Build client
         working-directory: client
         run: npm run build
-      - name: Test API
-        run: dotnet test server/CELD.Api.Tests/CELD.Api.Tests.csproj
       - name: Sign in to Azure
         uses: azure/login@v2
         with:
@@ -57,6 +55,34 @@ jobs:
               sqlServerName="$AZURE_SQL_SERVER_NAME" \
               sqlAdminLogin="$AZURE_SQL_ADMIN_LOGIN" \
               sqlAdminPassword="$AZURE_SQL_ADMIN_PASSWORD" \
+            --output none
+      - name: Allow GitHub Actions SQL access
+        run: |
+          runner_ip="$(curl -sSf https://api.ipify.org)"
+          az sql server firewall-rule create \
+            --name "GitHubActions-${GITHUB_RUN_ID}" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --server "$AZURE_SQL_SERVER_NAME" \
+            --start-ip-address "$runner_ip" \
+            --end-ip-address "$runner_ip" \
+            --output none
+          server_fqdn="$(az sql server show \
+            --name "$AZURE_SQL_SERVER_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query fullyQualifiedDomainName \
+            --output tsv)"
+          connection_string="Server=tcp:${server_fqdn},1433;Initial Catalog=CELD_IntegrationTests;Persist Security Info=False;User ID=${AZURE_SQL_ADMIN_LOGIN};Password=${AZURE_SQL_ADMIN_PASSWORD};MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+          echo "::add-mask::$connection_string"
+          printf 'CELD_SQLSERVER_TEST_CONNECTION=%s\n' "$connection_string" >> "$GITHUB_ENV"
+      - name: Test API
+        run: dotnet test server/CELD.Api.Tests/CELD.Api.Tests.csproj
+      - name: Remove GitHub Actions SQL access
+        if: always()
+        run: |
+          az sql server firewall-rule delete \
+            --name "GitHubActions-${GITHUB_RUN_ID}" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --server "$AZURE_SQL_SERVER_NAME" \
             --output none
       - name: Build image and deploy container app
         env:
