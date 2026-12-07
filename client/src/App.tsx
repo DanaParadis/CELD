@@ -249,10 +249,7 @@ function AppContent() {
   useEffect(() => {
     let active = true
 
-    if (!user || user.role !== 'Student') {
-      setActiveReservationCount(0)
-      return
-    }
+    if (!user || user.role !== 'Student') return
 
     getReservationQuota()
       .then((quota) => {
