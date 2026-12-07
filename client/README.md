@@ -18,6 +18,12 @@ npm.cmd run dev
 Vite serves `http://localhost:5173` and proxies `/api` to
 `http://localhost:5133`.
 
+The browser client does not store reservations in `localStorage`,
+`sessionStorage`, or IndexedDB. Reservation and catalog state is persisted by
+the ASP.NET Core API in its SQL Server LocalDB or SQL Server Express database,
+so relaunching the API or refreshing the browser preserves reservations.
+The browser cookie may expire or be removed, requiring sign-in again.
+
 ## Check the client
 
 ```powershell

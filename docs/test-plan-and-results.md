@@ -147,9 +147,9 @@ completed successfully at commit
   It is effective and exercised here, but the instructor's provider sheet was
   unavailable; the equivalent constraint and tests must be confirmed if the
   approved provider differs.
-- **Schema lifecycle:** `EnsureCreated` is straightforward for local setup and
-  restart persistence, but does not migrate an existing schema. Replace it
-  with reviewed migrations before release or schema evolution.
+- **Schema lifecycle:** Testing uses `EnsureCreated` for its isolated SQLite
+  database. Development and production apply reviewed EF Core migrations,
+  preserving persisted SQL Server data across API launches and schema updates.
 - **Local/deployment boundary:** Vite uses a same-origin API proxy. A deployed
   client/API topology must preserve same-origin cookie/antiforgery behavior or
   add a separately reviewed CORS/CSRF configuration.

@@ -13,11 +13,12 @@ server authorization, reservation concurrency, lifecycle enforcement, atomic
 history, and provider-faithful tests. The Week 2 guide defines profile F as
 minimal direct handlers with end-to-end and integration-test emphasis.
 
-The instructor environment sheet fixing the relational provider and deployment
-target was not present in the workspace or the supplied Downloads. Per the
-team's direction to choose using the Week 1/2 guides, the implementation uses
-SQLite provisionally; confirm or replace it if the instructor sheet mandates a
-different provider. The SRS behavior is not changed by this choice.
+The implementation uses SQL Server for the Development and Production application
+providers. SQL Server LocalDB is the default local Development database, with
+SQL Server Express as a fallback. SQLite remains isolated to integration tests
+and is not the application provider. ADR-003 records the Azure SQL production
+decision and data-initialization policy. The SRS behavior is not changed by the
+provider choice.
 
 ## Decision
 
@@ -28,10 +29,11 @@ initializer; do not introduce controllers, a service layer, or generic
 repositories. The client calls same-origin `/api` routes; Vite proxies those
 routes to the local API during development.
 
-The local/default relational database is a file-backed SQLite database under
-`server/CELD.Api/App_Data`. API integration tests use the same SQLite provider
-with isolated shared in-memory databases; they do not substitute EF's InMemory
-provider or mock persistence.
+The local/default relational database is SQL Server LocalDB (`CELD`), with
+SQL Server Express (`.\SQLEXPRESS`) available as a fallback. API integration
+tests use isolated shared in-memory SQLite databases and do not substitute EF's
+InMemory provider or mock persistence. The test database is separate from local
+Development data and does not affect reservations across API launches.
 
 ### Enforcement points
 
@@ -84,18 +86,18 @@ provider or mock persistence.
 
 ## Consequences and known trade-offs
 
-- The partial-index SQL is SQLite-specific; changing providers requires an
-  equivalent filtered/partial unique constraint and rerunning AC-04/AC-10
-  against that provider.
-- `EnsureCreated` gives a small repeatable local bootstrap, but is not a
-  production schema migration strategy. Add reviewed EF migrations before a
-  deployed release or any schema evolution.
+- Development and production use reviewed EF Core migrations; Testing uses
+  `EnsureCreated` only for the isolated SQLite test database.
+- The test-suite partial-index SQL is SQLite-specific. The SQL Server application
+  provider uses its provider-specific filtered unique constraint, so
+  provider-specific concurrency and lifecycle checks must be repeated if the
+  deployment provider changes.
 - Direct handlers keep the solution aligned to profile F but concentrate HTTP,
   authorization, persistence, and response mapping in `Program.cs`. Split
   handlers only if review shows concrete readability or testability problems.
-- SQLite is suitable for the local course workflow but is not a substitute for
-  validating the instructor's deployment provider, concurrency behavior, and
-  backup/recovery setup.
+- SQLite integration tests validate relational behavior, but they are not a
+  substitute for validating SQL Server/Azure SQL concurrency, migrations,
+  filtered indexes, and backup/recovery setup.
 - Authentication is limited to provisioned seed accounts; there is no
   registration or password-recovery UI, per SRS scope.
 - If an operation response is lost, the UI refreshes authoritative state on

@@ -66,6 +66,11 @@ pending evidence honestly.
 The SDK and Node versions above match the environment used for local
 verification. Replace them only with the course-approved toolchain.
 
+If SQL Server LocalDB is not installed, `scripts\Start-CeldLocal.ps1`
+automatically uses SQL Server Express on `.\SQLEXPRESS` when that instance is
+installed and running. Set `ConnectionStrings__Celd` in the process environment
+to override the database connection string explicitly.
+
 ## Local setup and run
 
 1. From the repository root, start the API:
@@ -78,11 +83,19 @@ verification. Replace them only with the course-approved toolchain.
    characters): Student 1, Student 2, and Staff. They are passed only to the
    API process, hashed before storage, and never written to source or docs.
    The account names are `student1`, `student2`, and `staff1`. The API creates
-   six demo catalog items in the local SQL Server LocalDB database `CELD`.
+   six demo catalog items in the local SQL Server database `CELD`.
 
    The API listens at `http://localhost:5133`. EF Core applies database
    migrations at startup. Demo catalog and account seeding is enabled only in
    Development and Testing environments.
+
+   Local application data is persistent, not in-memory: reservations, equipment
+   availability, accounts, and history are stored in SQL Server LocalDB by
+   default, or in SQL Server Express at `.\SQLEXPRESS` when the local fallback
+   is used. Restarting or relaunching the API preserves data and reservations.
+   Signing out or losing the browser cookie ends the login session, but does not
+   delete application data. The test suite uses an isolated in-memory SQLite
+   database instead and does not affect the local development database.
 
 2. In a second terminal, start the client:
 
